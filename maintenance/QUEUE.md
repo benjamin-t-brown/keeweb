@@ -231,3 +231,11 @@ server returns HTTP 200, desktop build and Linux release artifacts succeed.
 
 Acceptance: `maintenance/update-local.sh` updates the installed Linux app, and
 tagged releases include a Windows x64 zip before publishing.
+
+## Q14 — Plan Tauri v2 port (planning done)
+
+- [x] Write fork/port plan in `maintenance/TAURI_PORT_PLAN.md`.
+- [ ] Phase 0 spike on `tauri-port` branch (requires Rust/Tauri toolchain).
+
+Acceptance: actionable architecture, bridge, native-module, risk, and phased
+delivery plan ready before creating `tauri-port` branch.
