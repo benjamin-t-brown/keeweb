@@ -219,3 +219,15 @@ findings remain in legacy build-tool dependencies (grunt legacy lodash/shelljs,
 old loaders/tar/ws chains, etc.) and are build-time only. Verified with
 `maintenance/release-local.sh --clean`: clean `npm ci`, 85 tests pass, dev
 server returns HTTP 200, desktop build and Linux release artifacts succeed.
+
+## Q13 — Installed-app update command and Windows release (done)
+
+- [x] Add `maintenance/update-local.sh` to fast-forward the fork branch when
+      clean, rebuild, and reinstall locally while preserving config/vaults and
+      the root-owned sandbox helper.
+- [x] Add Windows x64 packaging to CI (`npm run dev-desktop-windows`) and
+      publish `KeeWeb-<version>.win.x64.zip` + SHA256 with each GitHub release.
+- [x] Verify Windows packaging works (portable zip with `KeeWeb.exe`).
+
+Acceptance: `maintenance/update-local.sh` updates the installed Linux app, and
+tagged releases include a Windows x64 zip before publishing.

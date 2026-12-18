@@ -90,6 +90,23 @@ git tag local-v1.18.9-local.1
 git push origin local-v1.18.9-local.1
 ```
 
+## Updating the installed app
+
+After pulling or making changes, update the installed copy in one command:
+
+```bash
+cd /home/bbrown/keeweb
+maintenance/update-local.sh
+```
+
+It fast-forwards the current branch from `origin` when clean, rebuilds, and
+reinstalls into `~/.local/opt/keeweb` while preserving your config, vaults,
+launcher, and root-owned sandbox helper. Options: `--no-pull`, `--clean`
+(reinstall `node_modules`), `--no-build` (reinstall existing build).
+
+Published releases also include a Windows x64 portable zip built by CI:
+`KeeWeb-<version>.win.x64.zip` (unzip and run `KeeWeb.exe`).
+
 ## Upstream updates
 
 ```bash

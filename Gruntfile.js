@@ -428,7 +428,7 @@ module.exports = function (grunt) {
                     arch: 'x64',
                     icon: 'graphics/icon.ico',
                     buildVersion: pkg.version,
-                    'version-string': windowsAppVersionString
+                    win32metadata: windowsAppVersionString
                 }
             },
             'win32-ia32': {
@@ -437,7 +437,7 @@ module.exports = function (grunt) {
                     arch: 'ia32',
                     icon: 'graphics/icon.ico',
                     buildVersion: pkg.version,
-                    'version-string': windowsAppVersionString
+                    win32metadata: windowsAppVersionString
                 }
             },
             'win32-arm64': {
@@ -446,7 +446,7 @@ module.exports = function (grunt) {
                     arch: 'arm64',
                     icon: 'graphics/icon.ico',
                     buildVersion: pkg.version,
-                    'version-string': windowsAppVersionString
+                    win32metadata: windowsAppVersionString
                 }
             }
         },
