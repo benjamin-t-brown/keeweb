@@ -59,7 +59,7 @@ class IconSelectView extends View {
             .find('.icon-select__icon-download')
             .addClass('icon-select__icon--progress')
             .removeClass('icon-select__icon--download-error');
-        const url = this.getIconUrl(true);
+        const url = this.getIconUrl();
         const img = document.createElement('img');
         img.crossOrigin = 'Anonymous';
         img.src = url;
@@ -88,7 +88,7 @@ class IconSelectView extends View {
         };
     }
 
-    getIconUrl(useService) {
+    getIconUrl() {
         if (!this.model.url) {
             return null;
         }
@@ -99,12 +99,8 @@ class IconSelectView extends View {
         if (url.indexOf('://') < 0) {
             url = 'http://' + url;
         }
-        if (useService) {
-            return (
-                'https://services.keeweb.info/favicon/' +
-                url.replace(/^.*:\/+/, '').replace(/\/.*/, '')
-            );
-        }
+        // This fork fetches the site's favicon directly instead of sending the
+        // host to services.keeweb.info.
         return url;
     }
 

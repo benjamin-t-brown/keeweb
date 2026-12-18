@@ -72,20 +72,20 @@ const DefaultAppSettings = {
     canOpenGenerator: true, // can open password generator
     canOpenOtpDevice: true, // can open OTP codes from USB tokens
 
-    dropbox: true, // enable Dropbox integration
+    dropbox: false, // enable Dropbox integration (disabled by default in this fork)
     dropboxFolder: null, // default folder path
     dropboxAppKey: null, // custom Dropbox app key
     dropboxSecret: null, // custom Dropbox app secret
 
-    webdav: true, // enable WebDAV integration
+    webdav: false, // enable WebDAV integration (disabled by default in this fork)
     webdavSaveMethod: 'move', // how to save files with WebDAV: "move" or "put"
     webdavStatReload: false, // WebDAV: reload the file instead of relying on Last-Modified
 
-    gdrive: true, // enable Google Drive integration
+    gdrive: false, // enable Google Drive integration (disabled by default in this fork)
     gdriveClientId: null, // custom Google Drive client id
     gdriveClientSecret: null, // custom Google Drive client secret
 
-    onedrive: true, // enable OneDrive integration
+    onedrive: false, // enable OneDrive integration (disabled by default in this fork)
     onedriveClientId: null, // custom OneDrive client id
     onedriveClientSecret: null, // custom OneDrive client secret
     onedriveTenantId: null, // custom OneDrive tenant id

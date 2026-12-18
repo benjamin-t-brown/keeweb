@@ -39,15 +39,21 @@ Status: helper ready; waiting on user to run it once.
 
 ## Q4 — Remove/disable unneeded external service calls
 
-- [ ] Avoid sending entry URLs/hosts to `services.keeweb.info` favicon proxy.
-- [ ] Disable default plugin auto-update / remote plugin gallery fetch where
+- [x] Avoid sending entry URLs/hosts to `services.keeweb.info` favicon proxy.
+- [x] Disable default plugin auto-update / remote plugin gallery fetch where
       not explicitly requested by the user.
-- [ ] Default cloud storage integrations to off for this local-only build.
-- [ ] Document remaining outbound endpoints we intentionally keep (links,
+- [x] Default cloud storage integrations to off for this local-only build.
+- [x] Document remaining outbound endpoints we intentionally keep (links,
       update disabled).
 
 Acceptance: opening/browsing a local vault makes no unexpected outbound
 requests; plugin gallery only loads when user opens plugin settings.
+
+Done: favicon fetch is direct to the entry's site; background plugin
+auto-update is a no-op (manual updates remain in plugin settings); Dropbox,
+WebDAV, Google Drive, and OneDrive integrations default off; upstream update
+checks are disabled (Q2); plugin gallery only loads when plugin settings open;
+external links open only when clicked.
 
 ## Q5 — Fix broken `npm ci` / PhantomJS workaround
 

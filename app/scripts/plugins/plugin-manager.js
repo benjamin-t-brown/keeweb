@@ -1,12 +1,10 @@
 import { Model } from 'framework/model';
-import { RuntimeInfo } from 'const/runtime-info';
 import { SettingsStore } from 'comp/settings/settings-store';
 import { Plugin, PluginStatus } from 'plugins/plugin';
 import { PluginCollection } from 'plugins/plugin-collection';
 import { PluginGallery } from 'plugins/plugin-gallery';
 import { SignatureVerifier } from 'util/data/signature-verifier';
 import { Logger } from 'util/logger';
-import { noop } from 'util/fn';
 
 const logger = new Logger('plugin-mgr');
 
@@ -152,30 +150,9 @@ class PluginManager extends Model {
     }
 
     runAutoUpdate() {
-        const queue = this.plugins.filter((p) => p.autoUpdate).map((p) => p.id);
-        if (!queue.length) {
-            return Promise.resolve();
-        }
-        const anotherVersion = this.autoUpdateAppVersion !== RuntimeInfo.version;
-        const wasLongAgo =
-            !this.autoUpdateDate || Date.now() - this.autoUpdateDate > PluginManager.UpdateInterval;
-        const autoUpdateRequired = anotherVersion || wasLongAgo;
-        if (!autoUpdateRequired) {
-            return;
-        }
-        logger.info('Auto-updating plugins', queue.join(', '));
-        this.set({
-            autoUpdateAppVersion: RuntimeInfo.version,
-            autoUpdateDate: Date.now()
-        });
-        this.saveState();
-        const updateNext = () => {
-            const pluginId = queue.shift();
-            if (pluginId) {
-                return this.update(pluginId).catch(noop).then(updateNext);
-            }
-        };
-        return updateNext();
+        // Background plugin auto-updates are disabled in this fork; plugins can
+        // still be updated explicitly from the plugin settings screen.
+        return Promise.resolve();
     }
 
     loadPlugin(desc, gallery) {
