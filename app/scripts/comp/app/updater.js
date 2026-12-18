@@ -18,7 +18,9 @@ const Updater = {
     MinUpdateSize: 10000,
     nextCheckTimeout: null,
     updateCheckDate: new Date(0),
-    enabled: Launcher?.updaterEnabled(),
+    // Upstream auto-update is disabled in this fork so we never fetch or install
+    // builds from keeweb.info. We manage our own local builds.
+    enabled: false,
 
     getAutoUpdateType() {
         if (!this.enabled) {

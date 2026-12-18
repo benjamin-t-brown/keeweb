@@ -14,13 +14,16 @@ Acceptance: vault opens, saves, and reopens in KeeWeb; backup exists.
 
 ## Q2 — Disable upstream auto-update in our fork
 
-- [ ] Stop the app from silently installing upstream builds from
+- [x] Stop the app from silently installing upstream builds from
       `app.keeweb.info`.
-- [ ] Default auto-update setting to off for new configs and ignore any
+- [x] Default auto-update setting to off for new configs and ignore any
       persisted `autoUpdate: 'install'` behavior in this fork.
-- [ ] Keep manual update reporting harmless/disabled.
+- [x] Keep manual update reporting harmless/disabled.
 
 Acceptance: app does not fetch or install upstream updates automatically.
+
+Done: `Updater.enabled` is now `false`; default `autoUpdate` is `''`; repo/release
+links point at `benjamin-t-brown/keeweb`.
 
 ## Q3 — Enable Chromium sandbox / packaging
 
