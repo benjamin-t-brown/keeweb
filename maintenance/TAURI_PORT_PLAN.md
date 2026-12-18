@@ -1,7 +1,8 @@
 # KeeWeb → Tauri v2 port plan
 
-Status: planning only. The current `local-maintenance` branch remains the stable
-Electron implementation while the port is developed.
+Status: Phase 0 spike complete on `tauri-port`; Phase 1 core host is next.
+The current `local-maintenance` branch remains the stable Electron
+implementation while the port is developed.
 
 ## 1. Goal and scope
 
@@ -311,6 +312,32 @@ Tauri uses OS webviews, not bundled Chromium:
 5. Implement `Demo.kdbx` open/save round-trip and config load in Tauri;
    verify WebCrypto with a real vault copy.
 6. Commit a spike report with WebKitGTK findings and decided crate list.
+
+## Phase 0 spike results (completed)
+
+Implemented on branch `tauri-port`:
+
+- Installed Rust 1.100.1 via rustup and `@tauri-apps/cli` 2.13.1.
+- Created `src-tauri/` (Tauri 2.13.1, `tauri-build` 2.8.1) with a Rust
+  `bridge_call`/`bridge_invoke`/`bridge_send` stub and an injected
+  `src-tauri/src/bridge.js` implementing `window.keewebDesktop`
+  (`isDesktop`, paths, sync/call/invoke/send/on) so the existing renderer
+  boots unchanged in desktop mode.
+- Tauri window loads `index.html` from `dist/`; both dev server URL
+  (`http://localhost:8085/`) and embedded production protocol
+  (`tauri://localhost/`) verified.
+- Added `maintenance/tauri-env.sh` to load Rust/nvm and point at the local
+  dev-package sysroot (`~/.local/tauri-sysroot`) used on this workstation
+  (normal machines should install the apt dev packages listed in Phase 0).
+- `KEEWEB_TAURI_SPIKE=1` smoke report (WebKitGTK 2.52.6 on Ubuntu 26.04):
+  - `hasBridge: true`, `desktopFlag: true`
+  - WebCrypto AES-256-CBC encrypt/decrypt: `ok`
+  - WebAssembly validation: `ok`
+  - Clicking **Demo** decrypted and rendered `Demo.kdbx` entries/fields
+    (e.g. My MacBook, Router Password, Apple ID), 0 captured JS errors.
+- Remaining for Phase 1: replace stubs with real fs/config/keychain/dialog
+  commands and verify save/reopen round-trip through the UI and existing
+  encrypted config.
 
 ## 10. Definition of done for switching default
 

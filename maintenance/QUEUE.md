@@ -232,10 +232,13 @@ server returns HTTP 200, desktop build and Linux release artifacts succeed.
 Acceptance: `maintenance/update-local.sh` updates the installed Linux app, and
 tagged releases include a Windows x64 zip before publishing.
 
-## Q14 — Plan Tauri v2 port (planning done)
+## Q14 — Plan and start Tauri v2 port
 
 - [x] Write fork/port plan in `maintenance/TAURI_PORT_PLAN.md`.
-- [ ] Phase 0 spike on `tauri-port` branch (requires Rust/Tauri toolchain).
+- [x] Phase 0 spike on `tauri-port` branch (Rust/Tauri scaffold, bridge stub,
+      WebKitGTK WebCrypto/WASM + Demo.kdbx open smoke test).
+- [ ] Phase 1 core host: real Rust fs/config/keychain/dialog/window commands
+      and save/reopen round-trip test.
 
-Acceptance: actionable architecture, bridge, native-module, risk, and phased
-delivery plan ready before creating `tauri-port` branch.
+Acceptance (Phase 0): Tauri WebKitGTK loads KeeWeb, bridge exposes
+`window.keewebDesktop`, Demo vault decrypts/renders with no JS errors.

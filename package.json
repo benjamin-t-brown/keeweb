@@ -145,5 +145,8 @@
     "last 1 Opera version",
     "last 1 ChromeAndroid version",
     "Electron > 6.0.1"
-  ]
+  ],
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.13.1"
+  }
 }

@@ -1,0 +1,20 @@
+[package]
+name = "keeweb"
+version = "1.18.9"
+description = "Free cross-platform password manager compatible with KeePass"
+authors = ["Antelle", "KeeWeb local maintainers"]
+license = "MIT"
+repository = "https://github.com/benjamin-t-brown/keeweb"
+edition = "2021"
+
+[lib]
+name = "keeweb_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2.8.1", features = [] }
+
+[dependencies]
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+tauri = { version = "2.13.1", features = [] }
