@@ -194,10 +194,26 @@ when `rpmbuild` is present; CI installs `rpm`). `.deb` now preserves the
 root-owned 4755 `chrome-sandbox` helper. CI workflow updated with package
 build/upload and tag-triggered GitHub release job.
 
-## Q12 — Clean remaining build-time audit findings (in progress)
+## Q12 — Clean remaining build-time audit findings (done)
 
-- [ ] Update webpack (critical advisory) and compatible build-tool packages.
-- [ ] Update grunt/loader/postcss/puppeteer tooling where practical.
-- [ ] Re-run tests/release build and record any remaining unfixable findings.
+- [x] Update webpack (critical advisory) and compatible build-tool packages.
+- [x] Update grunt/loader/postcss/puppeteer tooling where practical.
+- [x] Re-run tests/release build and record any remaining unfixable findings.
 
 Acceptance: no avoidable high/critical advisories in the build toolchain.
+
+Done: updated webpack 5.114.0, grunt 1.6.3, grunt-webpack 8.0.0,
+webpack-dev-server 6.4.1 (dev config migrated), handlebars-loader 1.7.3,
+postcss 8.5.35, mocha 12.0.3, puppeteer 26.3.0 (test runner works),
+@babel packages/plugins to 7.29/current proposals, svg2ttf 6.1.0,
+loader-utils transitive update. Replaced `grunt-electron`/old
+`electron-packager` with `@electron/packager` 20.3.1 via a local Grunt task,
+and replaced `grunt-contrib-htmlmin`/`html-minifier` with a local
+`html-minifier-terser` task. Removed unused `babel-cli`,
+`grunt-contrib-watch`, and optional macOS-only `grunt-appdmg` dependency
+(removes `npm install` warning on Linux). `npm audit` now reports **0 direct
+high/critical** and **0 critical overall**; 27 high / 36 moderate transitivity
+findings remain in legacy build-tool dependencies (grunt legacy lodash/shelljs,
+old loaders/tar/ws chains, etc.) and are build-time only. Verified with
+`maintenance/release-local.sh --clean`: clean `npm ci`, 85 tests pass, dev
+server returns HTTP 200, desktop build and Linux release artifacts succeed.

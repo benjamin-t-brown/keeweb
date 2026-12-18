@@ -362,22 +362,25 @@ module.exports = function (grunt) {
         },
         'webpack-dev-server': {
             options: {
-                webpack: webpackConfig.config({
+                ...webpackConfig.config({
                     ...webpackOptions,
                     mode: 'development',
                     sha: 'dev'
                 }),
-                publicPath: '/',
-                contentBase: [
-                    path.resolve(__dirname, 'tmp'),
-                    path.resolve(__dirname, 'app/content')
-                ],
+                devServer: {
+                    host: 'localhost',
+                    port: 8085,
+                    static: [
+                        { directory: path.resolve(__dirname, 'tmp') },
+                        { directory: path.resolve(__dirname, 'app/content') }
+                    ],
+                    devMiddleware: {
+                        publicPath: '/'
+                    }
+                },
                 progress: false
             },
-            js: {
-                keepalive: true,
-                port: 8085
-            }
+            js: {}
         },
         electron: {
             options: {
