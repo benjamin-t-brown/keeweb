@@ -37,9 +37,30 @@ ICON_DIR="$HOME/.local/share/icons/hicolor/128x128/apps"
 mkdir -p "$OPT_DIR" "$BIN_DIR" "$APPS_DIR" "$ICON_DIR"
 
 # Replace the installed app tree cleanly so removed files do not linger.
-rm -rf "$OPT_DIR"
-mkdir -p "$OPT_DIR"
-cp -a "$SRC/." "$OPT_DIR/"
+# Preserve a root-owned SUID chrome-sandbox helper across reinstalls when the
+# Electron binary is unchanged, so sandbox setup does not need sudo every time.
+STAGE_DIR="$HOME/.local/opt/.keeweb-new"
+rm -rf "$STAGE_DIR"
+mkdir -p "$STAGE_DIR"
+cp -a "$SRC/." "$STAGE_DIR/"
+
+SANDBOX_HELPER="$OPT_DIR/chrome-sandbox"
+PRESERVE_SANDBOX=0
+if [[ -f "$SANDBOX_HELPER" && -f "$STAGE_DIR/chrome-sandbox" ]] &&
+    [[ "$(stat -c '%u:%a' "$SANDBOX_HELPER" 2>/dev/null || true)" == "0:4755" ]] &&
+    cmp -s "$SANDBOX_HELPER" "$STAGE_DIR/chrome-sandbox"; then
+    PRESERVE_SANDBOX=1
+fi
+
+if [[ "$PRESERVE_SANDBOX" == "1" ]]; then
+    mv "$SANDBOX_HELPER" "$STAGE_DIR/chrome-sandbox.preserved"
+    rm -f "$STAGE_DIR/chrome-sandbox"
+    rm -rf "$OPT_DIR"
+    mv "$STAGE_DIR/chrome-sandbox.preserved" "$STAGE_DIR/chrome-sandbox"
+else
+    rm -rf "$OPT_DIR"
+fi
+mv "$STAGE_DIR" "$OPT_DIR"
 
 install -m 0755 "$REPO_DIR/maintenance/keeweb-launcher" "$BIN_DIR/keeweb"
 install -m 0644 "$REPO_DIR/graphics/128x128.png" "$ICON_DIR/keeweb.png"
@@ -59,3 +80,8 @@ fi
 echo "Installed KeeWeb to $OPT_DIR"
 echo "Launcher: $BIN_DIR/keeweb"
 echo "Desktop entry: $APPS_DIR/keeweb.desktop"
+if [[ "$(stat -c '%u:%a' "$OPT_DIR/chrome-sandbox" 2>/dev/null || true)" == "0:4755" ]]; then
+    echo "Sandbox: enabled"
+else
+    echo "Sandbox: disabled (run $REPO_DIR/maintenance/enable-sandbox.sh once to enable)"
+fi

@@ -37,16 +37,17 @@ class SettingsShortcutsView extends View {
             alt: Shortcuts.altShortcutSymbol(true),
             globalIsLarge: !Features.isMac,
             autoTypeSupported: !!Launcher,
-            globalShortcuts: Launcher
-                ? {
-                      autoType: Shortcuts.globalShortcutText('autoType', true),
-                      copyPassword: Shortcuts.globalShortcutText('copyPassword', true),
-                      copyUser: Shortcuts.globalShortcutText('copyUser', true),
-                      copyUrl: Shortcuts.globalShortcutText('copyUrl', true),
-                      copyOtp: Shortcuts.globalShortcutText('copyOtp', true),
-                      restoreApp: Shortcuts.globalShortcutText('restoreApp', true)
-                  }
-                : undefined
+            globalShortcuts:
+                Launcher && Launcher.globalShortcutsSupported()
+                    ? {
+                          autoType: Shortcuts.globalShortcutText('autoType', true),
+                          copyPassword: Shortcuts.globalShortcutText('copyPassword', true),
+                          copyUser: Shortcuts.globalShortcutText('copyUser', true),
+                          copyUrl: Shortcuts.globalShortcutText('copyUrl', true),
+                          copyOtp: Shortcuts.globalShortcutText('copyOtp', true),
+                          restoreApp: Shortcuts.globalShortcutText('restoreApp', true)
+                      }
+                    : undefined
         });
     }
 

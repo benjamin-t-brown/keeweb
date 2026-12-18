@@ -30,12 +30,15 @@ links point at `benjamin-t-brown/keeweb`.
 - [x] Add helper/documentation to apply root ownership + mode 4755 to
       `~/.local/opt/keeweb/chrome-sandbox` (`maintenance/enable-sandbox.sh`).
 - [x] Launcher already drops `--no-sandbox` when sandbox helper is valid.
-- [ ] User runs `maintenance/enable-sandbox.sh` (needs sudo password).
+- [ ] User runs `maintenance/enable-sandbox.sh` once more (needs sudo password).
 - [ ] Later packaging: AppImage/deb that ships a correctly sandboxed build.
 
 Acceptance: launched app runs with Chromium sandbox enabled.
 
-Status: helper ready; waiting on user to run it once.
+Status: user ran the helper (root-owned 0:4755 verified), but an immediate
+rebuild replaced `chrome-sandbox` before the installer learned to preserve it.
+`install-local.sh` now keeps a root-owned helper when the Electron binary is
+unchanged; rerun `./maintenance/enable-sandbox.sh` once on this build.
 
 ## Q4 — Remove/disable unneeded external service calls
 
@@ -141,3 +144,18 @@ namespaces restricted), so Q3's sandbox helper remains required until run.
 
 Acceptance: renderer has no direct Node/remote access; app features still work
 through narrow, validated IPC API.
+
+## Q10 — Fix startup "Add Keyboard Shortcuts" modal on Wayland (done)
+
+- [x] Skip registering default global shortcuts on Linux Wayland; Electron
+      routes them through the XDG GlobalShortcuts portal, causing GNOME 50 to
+      show an "Add Keyboard Shortcuts" consent dialog on every launch.
+- [x] Hide the global-shortcuts section in Shortcuts settings on Wayland
+      (global shortcuts still work on X11 and other platforms).
+- [x] Rebuild/install and verify startup log reports
+      `skipping global shortcuts on Wayland`.
+
+Acceptance: KeeWeb starts without the GNOME keyboard-shortcuts modal.
+
+Done: `globalShortcutsSupported()` guard in `desktop/main.js`, exposed through
+the renderer launcher, and Shortcuts settings hides unsupported controls.

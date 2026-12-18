@@ -280,6 +280,9 @@ const Launcher = {
     setGlobalShortcuts(appSettings) {
         this.remoteApp().setGlobalShortcuts(appSettings);
     },
+    globalShortcutsSupported() {
+        return this.remoteApp().globalShortcutsSupported();
+    },
     minimizeMainWindow() {
         this.getMainWindow().minimize();
     },

@@ -229,6 +229,7 @@ main.setHookBeforeQuitEvent = (hooked) => {
     main.hookBeforeQuitEvent = !!hooked;
 };
 main.setGlobalShortcuts = setGlobalShortcuts;
+main.globalShortcutsSupported = globalShortcutsSupported;
 main.showAndFocusMainWindow = showAndFocusMainWindow;
 main.loadConfig = loadConfig;
 main.saveConfig = saveConfig;
@@ -602,6 +603,17 @@ function notifyOpenFile() {
     }
 }
 
+function globalShortcutsSupported() {
+    // On Wayland, Electron routes global shortcuts through the XDG
+    // GlobalShortcuts portal, which makes GNOME show an "Add Keyboard
+    // Shortcuts" consent dialog on every launch. Skip registering them there
+    // so the app starts without that prompt.
+    const isWayland =
+        process.platform === 'linux' &&
+        (process.env.XDG_SESSION_TYPE === 'wayland' || !!process.env.WAYLAND_DISPLAY);
+    return !isWayland;
+}
+
 function setGlobalShortcuts(appSettings) {
     const defaultShortcutModifiers = process.platform === 'darwin' ? 'Ctrl+Alt+' : 'Shift+Alt+';
     const defaultShortcuts = {
@@ -613,6 +625,10 @@ function setGlobalShortcuts(appSettings) {
         RestoreApp: { action: restoreMainWindow }
     };
     electron.globalShortcut.unregisterAll();
+    if (!globalShortcutsSupported()) {
+        logProgress('skipping global shortcuts on Wayland');
+        return;
+    }
     for (const [key, shortcutDef] of Object.entries(defaultShortcuts)) {
         const fromSettings = appSettings[`globalShortcut${key}`];
         const shortcut = fromSettings || shortcutDef.shortcut;

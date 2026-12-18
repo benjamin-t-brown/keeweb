@@ -64,6 +64,13 @@ sudo chmod 4755 ~/.local/opt/keeweb/chrome-sandbox
 
 The launcher detects that automatically on the next start. There is a helper
 for this that will prompt for sudo: `maintenance/enable-sandbox.sh`.
+`install-local.sh` preserves the root-owned helper across reinstalls when the
+Electron binary is unchanged; after an Electron upgrade, rerun the helper.
+
+On Wayland, KeeWeb skips registering its default global shortcuts because
+Electron routes them through the XDG GlobalShortcuts portal and GNOME shows an
+"Add Keyboard Shortcuts" consent dialog on every launch. Global shortcuts
+remain enabled on X11 and other platforms.
 
 ## Upstream updates
 
