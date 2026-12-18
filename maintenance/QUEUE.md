@@ -27,12 +27,15 @@ links point at `benjamin-t-brown/keeweb`.
 
 ## Q3 — Enable Chromium sandbox / packaging
 
-- [ ] Add helper/documentation to apply root ownership + mode 4755 to
-      `~/.local/opt/keeweb/chrome-sandbox` (needs user's sudo password).
-- [ ] Launcher already drops `--no-sandbox` when sandbox helper is valid.
+- [x] Add helper/documentation to apply root ownership + mode 4755 to
+      `~/.local/opt/keeweb/chrome-sandbox` (`maintenance/enable-sandbox.sh`).
+- [x] Launcher already drops `--no-sandbox` when sandbox helper is valid.
+- [ ] User runs `maintenance/enable-sandbox.sh` (needs sudo password).
 - [ ] Later packaging: AppImage/deb that ships a correctly sandboxed build.
 
 Acceptance: launched app runs with Chromium sandbox enabled.
+
+Status: helper ready; waiting on user to run it once.
 
 ## Q4 — Remove/disable unneeded external service calls
 

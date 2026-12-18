@@ -65,7 +65,8 @@ sudo chown root:root ~/.local/opt/keeweb/chrome-sandbox
 sudo chmod 4755 ~/.local/opt/keeweb/chrome-sandbox
 ```
 
-The launcher detects that automatically on the next start.
+The launcher detects that automatically on the next start. There is a helper
+for this that will prompt for sudo: `maintenance/enable-sandbox.sh`.
 
 ## Upstream updates
 
