@@ -78,13 +78,22 @@ module.exports = function (grunt) {
     });
 
     const linuxDependencies = [
-        'libappindicator1',
-        'libgconf-2-4',
-        'gnome-keyring',
+        'libgtk-3-0',
+        'libnotify4',
+        'libnss3',
+        'libsecret-1-0',
+        'libxss1',
         'libxtst6',
-        'libx11-6',
-        'libatspi2.0-0'
+        'libatspi2.0-0',
+        'libuuid1',
+        'xdg-utils',
+        'libasound2t64 | libasound2'
     ];
+
+    const linuxBuilderTargets = (process.env.KEEWEB_LINUX_TARGETS || 'AppImage,rpm')
+        .split(',')
+        .map((target) => target.trim())
+        .filter(Boolean);
 
     grunt.initConfig({
         noop: { noop: {} },
@@ -459,8 +468,9 @@ module.exports = function (grunt) {
                             mimeType: 'application/x-keepass2'
                         },
                         linux: {
-                            target: ['AppImage', 'rpm'],
-                            category: 'Utility'
+                            target: linuxBuilderTargets,
+                            category: 'Utility',
+                            syncDesktopName: true
                         },
                         rpm: {
                             // depends: linuxDependencies

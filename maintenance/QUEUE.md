@@ -173,3 +173,31 @@ Acceptance: KeeWeb starts without the GNOME keyboard-shortcuts modal.
 
 Done: `globalShortcutsSupported()` guard in `desktop/main.js`, exposed through
 the renderer launcher, and Shortcuts settings hides unsupported controls.
+
+## Q11 — Packaging and release workflow (done)
+
+- [x] Build `.deb` and AppImage artifacts (rpm when `rpmbuild` available) from
+      the locally maintained fork.
+- [x] Update Debian runtime dependencies for modern Ubuntu releases.
+- [x] Set Electron `desktopName` / `syncDesktopName` so Wayland/GNOME
+      associates windows and portal identities with `keeweb.desktop`.
+- [x] Add `maintenance/release-local.sh` producing release artifacts +
+      `SHA256SUMS` in `release/`.
+- [x] Extend fork CI to build/upload Linux packages and create a GitHub
+      release for `local-v*` tags.
+
+Acceptance: local release script and CI produce reproducible Linux artifacts.
+
+Done: `maintenance/release-local.sh` verified locally, producing `.deb`,
+AppImage, source-tree tarball, and `SHA256SUMS` in `release/` (rpm is built
+when `rpmbuild` is present; CI installs `rpm`). `.deb` now preserves the
+root-owned 4755 `chrome-sandbox` helper. CI workflow updated with package
+build/upload and tag-triggered GitHub release job.
+
+## Q12 — Clean remaining build-time audit findings (in progress)
+
+- [ ] Update webpack (critical advisory) and compatible build-tool packages.
+- [ ] Update grunt/loader/postcss/puppeteer tooling where practical.
+- [ ] Re-run tests/release build and record any remaining unfixable findings.
+
+Acceptance: no avoidable high/critical advisories in the build toolchain.

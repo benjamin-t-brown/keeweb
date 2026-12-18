@@ -5,6 +5,8 @@ on:
     branches:
       - local-maintenance
       - master
+    tags:
+      - 'local-v*'
   pull_request:
     branches:
       - local-maintenance
@@ -27,10 +29,10 @@ jobs:
           node-version-file: .nvmrc
           cache: npm
 
-      - name: Install test browser dependencies
+      - name: Install test browser and packaging dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y libnss3 libatk-bridge2.0-0 libgbm1 libasound2 libxss1 libgtk-3-0
+          sudo apt-get install -y libnss3 libatk-bridge2.0-0 libgbm1 libasound2 libxss1 libgtk-3-0 rpm
 
       - name: Install dependencies
         run: npm ci
@@ -44,9 +46,53 @@ jobs:
       - name: Build Linux desktop app
         run: npm run dev-desktop-linux
 
+      - name: Build Linux packages
+        run: |
+          mkdir -p dist/desktop release
+          npx grunt deb:linux-x64 --skip-sign
+          rm -f tmp/desktop/control.tar.gz tmp/desktop/data.tar.gz tmp/desktop/debian-binary
+          KEEWEB_LINUX_TARGETS=AppImage,rpm npx grunt electron-builder:linux --skip-sign
+          VERSION="$(node -p "require('./package.json').version")"
+          tar -C tmp/desktop -czf "release/keeweb-${VERSION}-linux-x64.tar.gz" keeweb-linux-x64
+          cp -p "dist/desktop/KeeWeb-${VERSION}.linux.x64.deb" "release/KeeWeb-${VERSION}.linux.x64.deb"
+          install -m 0755 "tmp/desktop/electron-builder/keeweb-${VERSION}.AppImage" "release/KeeWeb-${VERSION}.linux.AppImage"
+          if [[ -f "tmp/desktop/electron-builder/KeeWeb-${VERSION}.x86_64.rpm" ]]; then
+            cp -p "tmp/desktop/electron-builder/KeeWeb-${VERSION}.x86_64.rpm" "release/KeeWeb-${VERSION}.linux.x86_64.rpm"
+          fi
+          (cd release && sha256sum KeeWeb-*.deb KeeWeb-*.AppImage KeeWeb-*.rpm keeweb-*.tar.gz 2>/dev/null > SHA256SUMS || true)
+          ls -lh release
+
       - name: Upload web build
         uses: actions/upload-artifact@v4
         with:
           name: keeweb-web-${{ github.sha }}
           path: dist/
           if-no-files-found: error
+
+      - name: Upload Linux packages
+        uses: actions/upload-artifact@v4
+        with:
+          name: keeweb-linux-packages-${{ github.sha }}
+          path: release/
+          if-no-files-found: error
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/local-v')
+    needs: test-and-build
+    runs-on: ubuntu-22.04
+    permissions:
+      contents: write
+    steps:
+      - name: Download Linux packages
+        uses: actions/download-artifact@v4
+        with:
+          name: keeweb-linux-packages-${{ github.sha }}
+          path: release
+
+      - name: Create GitHub release
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" release/* \
+            --title "KeeWeb ${GITHUB_REF_NAME}" \
+            --notes "Locally maintained KeeWeb build from ${GITHUB_SHA}."

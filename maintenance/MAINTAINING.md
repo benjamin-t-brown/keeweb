@@ -72,6 +72,24 @@ Electron routes them through the XDG GlobalShortcuts portal and GNOME shows an
 "Add Keyboard Shortcuts" consent dialog on every launch. Global shortcuts
 remain enabled on X11 and other platforms.
 
+## Releases
+
+Build local release artifacts (`.deb`, AppImage, tarball, `SHA256SUMS` in
+`release/`; rpm too when `rpmbuild` is installed):
+
+```bash
+cd /home/bbrown/keeweb
+maintenance/release-local.sh
+```
+
+CI runs the same packaging steps on every push and uploads the artifacts. Push
+a tag matching `local-v*` to create a GitHub release with those files:
+
+```bash
+git tag local-v1.18.9-local.1
+git push origin local-v1.18.9-local.1
+```
+
 ## Upstream updates
 
 ```bash

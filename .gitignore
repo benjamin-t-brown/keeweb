@@ -52,6 +52,7 @@ tmp/
 bin/
 *.suo
 dist
+release/
 .opt-*
 
 # #
