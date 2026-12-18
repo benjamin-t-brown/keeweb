@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=KeeWeb
+GenericName=Password Manager
+Comment=Locally built KeeWeb password manager compatible with KeePass
+Exec=@HOME@/.local/bin/keeweb %U
+Icon=keeweb
+Terminal=false
+Categories=Utility;Security;
+StartupWMClass=KeeWeb
+MimeType=application/x-keepass2;

@@ -1,0 +1,18 @@
+#!/usr/bin/env bash
+# Launcher for the locally built KeeWeb desktop app.
+set -euo pipefail
+
+APP_DIR="${KEEWEB_APP_DIR:-$HOME/.local/opt/keeweb}"
+SANDBOX="$APP_DIR/chrome-sandbox"
+
+# Electron's SUID sandbox only works when chrome-sandbox is owned by root and
+# mode 4755. Without sudo we cannot set that up, so fall back to --no-sandbox.
+# To enable the Chromium sandbox:
+#   sudo chown root:root "$APP_DIR/chrome-sandbox"
+#   sudo chmod 4755 "$APP_DIR/chrome-sandbox"
+args=()
+if [[ ! -f "$SANDBOX" || "$(stat -c '%u:%a' "$SANDBOX" 2>/dev/null || true)" != "0:4755" ]]; then
+    args+=(--no-sandbox)
+fi
+
+exec "$APP_DIR/keeweb" "${args[@]}" "$@"
