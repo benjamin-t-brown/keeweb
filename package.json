@@ -69,7 +69,7 @@
     "ignore-loader": "^0.1.2",
     "jquery": "3.6.0",
     "json-loader": "^0.5.7",
-    "jsqrcode": "github:antelle/jsqrcode#0.1.3",
+    "jsqrcode": "https://github.com/antelle/jsqrcode/archive/9f0b35a01123f97d7a64e790d053368057be5100.tar.gz",
     "kdbxweb": "^2.0.4",
     "load-grunt-tasks": "5.1.0",
     "lodash": "^4.17.21",

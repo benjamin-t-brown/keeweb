@@ -28,13 +28,10 @@ if [[ "$CLEAN" == "1" ]]; then
 fi
 
 if [[ ! -d node_modules ]]; then
-    # --ignore-scripts avoids the dead phantomjs@1.9.7 install script pulled in
-    # by the old jsqrcode git dependency (its Bitbucket download is HTTP 410).
-    npm ci --ignore-scripts
+    npm ci
 fi
 
-# npm ci --ignore-scripts skips Electron's postinstall, so fetch its runtime
-# binary explicitly if it is not present yet.
+# Keep a fallback in case Electron's postinstall did not download its runtime.
 if [[ ! -x node_modules/electron/dist/electron ]]; then
     node node_modules/electron/install.js
 fi

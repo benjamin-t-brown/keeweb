@@ -27,15 +27,12 @@ Pull from `upstream` when we want upstream fixes and push our work to `origin`.
 pinned Node version (`.nvmrc`, Node 20.20.2 via `nvm`) into
 `tmp/desktop/keeweb-linux-x64`.
 
-Two upstream-era quirks are handled by the script:
-
-1. `npm ci` fails because a git dependency (`jsqrcode`) pulls in the obsolete
-   `phantomjs@1.9.7` package, whose postinstall downloads from Bitbucket and
-   now gets HTTP 410. We run `npm ci --ignore-scripts` instead, which is safe
-   here because PhantomJS is not used by the build.
-2. Because scripts are skipped, Electron's postinstall does not run. The script
-   runs `node node_modules/electron/install.js` to fetch the Electron 13.6.9
-   runtime if `node_modules/electron/dist/electron` is missing.
+Upstream's `npm ci` used to fail because the `jsqrcode` git dependency pulled
+in the obsolete `phantomjs@1.9.7` package, whose postinstall downloads from
+Bitbucket and now gets HTTP 410. Our lockfile pins `jsqrcode` to a GitHub
+archive tarball instead, so plain `npm ci` works. The build script still keeps
+a fallback that runs `node node_modules/electron/install.js` if Electron's
+runtime binary is missing.
 
 The build also needs `NODE_OPTIONS=--openssl-legacy-provider` under Node 20;
 the script sets it.

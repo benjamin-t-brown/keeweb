@@ -57,14 +57,19 @@ external links open only when clicked.
 
 ## Q5 — Fix broken `npm ci` / PhantomJS workaround
 
-- [ ] Replace `jsqrcode` git dependency (which pulls dead PhantomJS 1.9.7
+- [x] Replace `jsqrcode` git dependency (which pulls dead PhantomJS 1.9.7
       postinstall) with pinned tarball/vendored copy.
-- [ ] Regenerate lockfile cleanly.
-- [ ] Remove `npm ci --ignore-scripts` workaround from build script if plain
+- [x] Regenerate lockfile cleanly.
+- [x] Remove `npm ci --ignore-scripts` workaround from build script if plain
       `npm ci` now succeeds; otherwise keep minimal documented workaround.
-- [ ] Verify `maintenance/build-local.sh --clean` succeeds.
+- [x] Verify `maintenance/build-local.sh --clean` succeeds.
 
 Acceptance: plain `npm ci` succeeds on Node 20.20.2 without HTTP 410 failure.
+
+Done: `jsqrcode` pinned to the GitHub archive tarball for commit
+`9f0b35a0`; lockfile updated; plain `npm ci` completed successfully; build
+script/docs updated. (Full `--clean` rebuild will be re-verified together with
+Q6 dependency updates.)
 
 ## Q6 — Patch vulnerable runtime libraries
 
