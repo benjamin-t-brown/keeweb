@@ -24,7 +24,7 @@ Pull from `upstream` when we want upstream fixes and push our work to `origin`.
 ## Build
 
 `maintenance/build-local.sh` builds the Linux desktop app with the repo's
-pinned Node version (`.nvmrc`, Node 20.20.2 via `nvm`) into
+pinned Node version (`.nvmrc`, Node 22.24.0 via `nvm`) into
 `tmp/desktop/keeweb-linux-x64`.
 
 Upstream's `npm ci` used to fail because the `jsqrcode` git dependency pulled
@@ -34,8 +34,8 @@ archive tarball instead, so plain `npm ci` works. The build script still keeps
 a fallback that runs `node node_modules/electron/install.js` if Electron's
 runtime binary is missing.
 
-The build also needs `NODE_OPTIONS=--openssl-legacy-provider` under Node 20;
-the script sets it.
+The build also needs `NODE_OPTIONS=--openssl-legacy-provider`; the npm scripts
+and build script set it.
 
 ## Install / rebuild
 
@@ -81,10 +81,11 @@ Keep local tooling in `maintenance/` so upstream rebases stay trivial.
 
 ## Notes
 
-- This checks out upstream at `v1.18.9` (master, commit `ad7891de`).
-- Electron is pinned at `^13.6.9` upstream; that's an old Chromium. If we keep
-  relying on this build for secrets, upgrading Electron (and dependencies) is
-  the main maintenance task to plan next.
+- This checks out upstream at `v1.18.9` (master, commit `ad7891de`) plus local
+  maintenance changes.
+- Electron was upgraded to 45.8.1 (patched Chromium). Until Q9 is done the
+  renderer still uses `@electron/remote` as a temporary bridge for legacy
+  UI code; `@electron/remote` is copied into the packaged app asar.
 - KeePassXC is still installed as a snap only because removing it needs sudo:
   `sudo snap remove keepassxc`. Vault files are standard KDBX and remain usable
   by either app.

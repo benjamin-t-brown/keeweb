@@ -6,6 +6,7 @@ if (process.send && process.argv.includes('--native-module-host')) {
 }
 
 const electron = require('electron');
+const remoteMain = require('@electron/remote/main');
 const path = require('path');
 const fs = require('fs');
 const url = require('url');
@@ -18,6 +19,8 @@ perfTimestamps?.push({ name: 'loading app requires', ts: process.hrtime() });
 
 const main = electron.app;
 const logger = new Logger('remote-app');
+
+remoteMain.initialize();
 
 let mainWindow = null;
 let appIcon = null;
@@ -298,7 +301,6 @@ function createMainWindow() {
             backgroundThrottling: false,
             nodeIntegration: true,
             nodeIntegrationInWorker: true,
-            enableRemoteModule: true,
             spellcheck: false,
             v8CacheOptions: 'none'
         }
@@ -307,6 +309,7 @@ function createMainWindow() {
         windowOptions.icon = path.join(__dirname, 'img', 'icon.png');
     }
     mainWindow = new electron.BrowserWindow(windowOptions);
+    remoteMain.enable(mainWindow.webContents);
     logProgress('creating main window');
 
     mainWindow.loadURL(htmlPath);
@@ -716,8 +719,6 @@ function setEnv() {
         // fixes colors on Linux, see #1621
         main.commandLine.appendSwitch('force-color-profile', 'srgb');
     }
-
-    main.allowRendererProcessReuse = true;
 
     logProgress('setting env');
 }

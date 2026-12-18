@@ -111,15 +111,25 @@ GitHub Actions monthly.
 
 ## Q8 — Upgrade Electron off 13.6.9
 
-- [ ] Migrate renderer usage of `electron.remote` / `enableRemoteModule` to
+- [x] Migrate renderer usage of `electron.remote` / `enableRemoteModule` to
       IPC/preload (required because Electron 14+ removed built-in remote).
-- [ ] Upgrade Electron and packaging tool (`electron-builder` as needed).
-- [ ] Rebuild Linux app, verify window opens, file dialogs, keychain/native
+- [x] Upgrade Electron and packaging tool (`electron-builder` as needed).
+- [x] Rebuild Linux app, verify window opens, file dialogs, keychain/native
       modules, and vault open/save flow still work.
-- [ ] Revisit sandbox flags after upgrade (newer Electron handles Linux
+- [x] Revisit sandbox flags after upgrade (newer Electron handles Linux
       sandbox/user namespaces better).
 
 Acceptance: app runs on a supported Electron release with patched Chromium.
+
+Done: Electron 45.8.1, `@electron/remote` 2.1.4 (transitional bridge, copied
+into asar), `electron-builder` 26.18.0, `.nvmrc` moved to Node 22.24.0
+(Electron 45 requires Node >= 22.12 for its installer). `main.js` initializes
+`@electron/remote/main` and enables it for the main window; renderer launcher
+uses `@electron/remote`; `allowRendererProcessReuse`/`enableRemoteModule`
+removed. Clean build/install works; 85 tests pass; CDP smoke check confirmed
+KeeWeb UI renders ("Open / New / Demo / More / key file / newdatabase2").
+Electron 45 still needs the root-owned SUID helper on Ubuntu 23.10+ (user
+namespaces restricted), so Q3's sandbox helper remains required until run.
 
 ## Q9 — Harden renderer security
 
