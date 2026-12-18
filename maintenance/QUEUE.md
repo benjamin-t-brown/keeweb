@@ -73,14 +73,28 @@ Q6 dependency updates.)
 
 ## Q6 — Patch vulnerable runtime libraries
 
-- [ ] Enumerate direct/runtime vulnerabilities from `npm audit --omit=dev`.
-- [ ] Update `dompurify` (critical), `adm-zip` (high), and XML parsing path
+- [x] Enumerate direct/runtime vulnerabilities from `npm audit --omit=dev`.
+- [x] Update `dompurify` (critical), `adm-zip` (high), and XML parsing path
       (`@xmldom/xmldom` / `kdbxweb` dependency) to patched versions.
-- [ ] Rebuild and smoke test app; add/run KDBX round-trip test if feasible.
-- [ ] Record remaining audit findings that are build-time only.
+- [x] Rebuild and smoke test app; add/run KDBX round-trip test if feasible.
+- [x] Record remaining audit findings that are build-time only.
 
 Acceptance: no known high/critical advisories in libraries actually shipped
 in the renderer/desktop runtime (or documented exceptions).
+
+Done: updated `dompurify` 3.5.1, `marked` 4.3.0 (adjusted import/alias and one
+attribute-order test expectation), `handlebars` 4.7.10, `lodash` 4.18.1,
+`jquery` 3.8.0, `adm-zip` 0.6.1, `kdbxweb` 2.1.1, `form-data` 4.0.7,
+`node-fetch` 2.7.0, and pinned/overrode `@xmldom/xmldom` 0.8.15 (0.9.x's
+parser dropped the old errorHandler API kdbxweb uses). Added
+`test/src/util/data/kdbx-roundtrip.js` loading/editing/saving/reloading
+`Demo.kdbx`; test runner now passes `--no-sandbox` to headless Chromium. All
+85 tests pass, and `maintenance/install-local.sh --clean` completed.
+
+Remaining `npm audit --omit=dev` high/critical findings are build-time tooling
+only (babel-cli, electron-builder, grunt*, handlebars-loader, html-minifier,
+mocha, postcss, puppeteer, webpack*, grunt-electron, plus svg2ttf/xmldom and
+nested old lodash used by build tools) except Electron itself, handled in Q8.
 
 ## Q7 — CI and dependency automation on the fork
 

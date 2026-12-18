@@ -2,7 +2,7 @@
 # Build KeeWeb's Linux desktop app locally from this checkout.
 #
 # Usage: maintenance/build-local.sh [--clean]
-#   --clean   Reinstall node_modules (npm ci --ignore-scripts) before building.
+#   --clean   Reinstall node_modules (npm ci) before building.
 
 set -euo pipefail
 

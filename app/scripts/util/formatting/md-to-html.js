@@ -1,9 +1,9 @@
 import dompurify from 'dompurify';
-import marked from 'marked';
+import { marked, Renderer } from 'marked';
 
 const whiteSpaceRegex = /<\/?p>|<br>|\r|\n/g;
 
-class MdRenderer extends marked.Renderer {
+class MdRenderer extends Renderer {
     link(href, title, text) {
         return super
             .link(href, title, text)

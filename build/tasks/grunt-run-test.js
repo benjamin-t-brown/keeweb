@@ -11,7 +11,7 @@ module.exports = function (grunt) {
             const browser = await puppeteer.launch({
                 headless: opt.headless,
                 executablePath: process.env.CHROME_BIN || null,
-                args: ['--disable-dev-shm-usage']
+                args: ['--disable-dev-shm-usage', '--no-sandbox']
             });
             grunt.log.writeln('puppeteer launched...');
             const page = await browser.newPage();
