@@ -170,16 +170,112 @@
         }
     }
 
+    const eventListeners = {};
+
+    function on(channel, listener) {
+        if (typeof listener !== 'function') {
+            return () => {};
+        }
+        if (!eventListeners[channel]) {
+            eventListeners[channel] = new Set();
+        }
+        eventListeners[channel].add(listener);
+        return () => {
+            const set = eventListeners[channel];
+            if (set) {
+                set.delete(listener);
+            }
+        };
+    }
+
+    function emitEvent(channel, ...args) {
+        const set = eventListeners[channel];
+        if (!set) {
+            return;
+        }
+        for (const listener of Array.from(set)) {
+            try {
+                listener(...args);
+            } catch (e) {}
+        }
+    }
+
+    function xorRead(value) {
+        const data = toBytes(value && value.data);
+        const salt = toBytes(value && value.salt);
+        for (let i = 0; i < data.length; i++) {
+            data[i] ^= salt[i] || 0;
+        }
+        return data;
+    }
+
+    function xorMake(bytes) {
+        const data = toBytes(bytes);
+        const salt = new Uint8Array(data.length);
+        if (typeof crypto !== 'undefined' && crypto.getRandomValues) {
+            crypto.getRandomValues(salt);
+        }
+        for (let i = 0; i < data.length; i++) {
+            data[i] ^= salt[i];
+        }
+        return { data: Array.from(data), salt: Array.from(salt) };
+    }
+
+    async function handleNativeModuleCall(msg) {
+        const { cmd, args, callId } = msg || {};
+        const reply = (result) =>
+            emitEvent('nativeModuleCallback', {
+                cmd: 'result',
+                args: [{ callId, result }]
+            });
+        const replyError = (error) =>
+            emitEvent('nativeModuleCallback', {
+                cmd: 'result',
+                args: [{ callId, error }]
+            });
+        try {
+            if (cmd === 'start' || cmd === 'startUsbListener' || cmd === 'stopUsbListener') {
+                reply(null);
+                return;
+            }
+            if (cmd === 'argon2') {
+                const [password, salt, options] = args;
+                const passwordBytes = xorRead(password);
+                const saltBytes = xorRead(salt);
+                const hash = await tauriInvoke('argon2_hash', {
+                    password: Array.from(passwordBytes),
+                    salt: Array.from(saltBytes),
+                    options
+                });
+                passwordBytes.fill(0);
+                saltBytes.fill(0);
+                reply(xorMake(hash));
+                return;
+            }
+            replyError({
+                name: 'Error',
+                message: 'Native module command is not implemented in Tauri host: ' + cmd,
+                code: null
+            });
+        } catch (e) {
+            replyError({
+                name: (e && e.name) || 'Error',
+                message: e && e.message ? e.message : String(e),
+                code: (e && e.code) || null
+            });
+        }
+    }
+
     async function invoke(channel, ...args) {
         return tauriInvoke('bridge_invoke', { channel, args });
     }
 
     function send(channel, ...args) {
+        if (channel === 'nativeModuleCall') {
+            handleNativeModuleCall(args[0]);
+            return;
+        }
         tauriInvoke('bridge_send', { channel, args }).catch(() => {});
-    }
-
-    function on(_channel, _listener) {
-        return () => {};
     }
 
     window.keewebDesktop = {
@@ -297,6 +393,37 @@
             return results;
         }
 
+        async function argon2Smoke() {
+            if (!window.NativeModules || typeof window.NativeModules.argon2 !== 'function') {
+                return 'no NativeModules.argon2';
+            }
+            try {
+                const enc = new TextEncoder().encode('password');
+                const salt = new TextEncoder().encode('somesalt');
+                const zeroSalt = (len) => new Array(len).fill(0);
+                const start = Date.now();
+                const result = await window.NativeModules.argon2(
+                    { data: Array.from(enc), salt: zeroSalt(enc.length) },
+                    { data: Array.from(salt), salt: zeroSalt(salt.length) },
+                    {
+                        type: 2,
+                        version: 0x13,
+                        hashLength: 32,
+                        saltLength: salt.length,
+                        timeCost: 2,
+                        parallelism: 1,
+                        memoryCost: 65536
+                    }
+                );
+                const hex = result.data
+                    .map((v, i) => ((v ^ result.salt[i]) & 0xff).toString(16).padStart(2, '0'))
+                    .join('');
+                return { ms: Date.now() - start, hex };
+            } catch (e) {
+                return 'error: ' + (e && e.message ? e.message : String(e));
+            }
+        }
+
         async function report(demoClicked, extra) {
             const result = {
                 title: document.title,
@@ -306,6 +433,7 @@
                 userAgent: navigator.userAgent,
                 crypto: await cryptoSmoke(),
                 wasm: wasmSmoke(),
+                argon2: await argon2Smoke(),
                 fsSmoke: await fsSmoke(),
                 demoClicked,
                 bodyLength: document.body ? document.body.innerText.length : 0,

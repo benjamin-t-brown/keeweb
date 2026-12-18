@@ -3,7 +3,7 @@ use base64::{engine::general_purpose::STANDARD as BASE64, Engine as _};
 use cbc::cipher::{block_padding::Pkcs7, BlockDecryptMut, BlockEncryptMut, KeyIvInit};
 use chrono::{DateTime, SecondsFormat, Utc};
 use rand::{rngs::OsRng, RngCore};
-use serde::Serialize;
+use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::fs;
 use std::path::{Path, PathBuf};
@@ -582,6 +582,56 @@ fn bridge_call(
     handle_call(&app, &state, &method, &args)
 }
 
+#[derive(Debug, Deserialize)]
+struct Argon2Options {
+    #[serde(rename = "type")]
+    hash_type: u32,
+    version: u32,
+    #[serde(rename = "hashLength")]
+    hash_length: usize,
+    #[serde(rename = "saltLength")]
+    _salt_length: usize,
+    #[serde(rename = "timeCost")]
+    time_cost: u32,
+    parallelism: u32,
+    #[serde(rename = "memoryCost")]
+    memory_cost: u32,
+}
+
+#[tauri::command]
+fn argon2_hash(
+    password: Vec<u8>,
+    salt: Vec<u8>,
+    options: Argon2Options,
+) -> Result<Vec<u8>, BridgeError> {
+    use argon2::{Algorithm, Argon2, Params, Version};
+
+    let algorithm = match options.hash_type {
+        0 => Algorithm::Argon2d,
+        1 => Algorithm::Argon2i,
+        2 => Algorithm::Argon2id,
+        _ => return Err(BridgeError::plain("Unsupported Argon2 type")),
+    };
+    let version = match options.version {
+        0x10 => Version::V0x10,
+        0x13 => Version::V0x13,
+        _ => return Err(BridgeError::plain("Unsupported Argon2 version")),
+    };
+    let params = Params::new(
+        options.memory_cost,
+        options.time_cost,
+        options.parallelism,
+        Some(options.hash_length),
+    )
+    .map_err(|e| BridgeError::plain(format!("Invalid Argon2 params: {e}")))?;
+    let argon2 = Argon2::new(algorithm, version, params);
+    let mut output = vec![0u8; options.hash_length];
+    argon2
+        .hash_password_into(&password, &salt, &mut output)
+        .map_err(|e| BridgeError::plain(format!("Argon2 hash failed: {e}")))?;
+    Ok(output)
+}
+
 #[tauri::command]
 fn bridge_invoke(_channel: String, _args: Vec<Value>) -> Result<Value, String> {
     Ok(Value::Null)
@@ -629,6 +679,24 @@ mod tests {
         let encrypted = encrypt_config("secret", &key).unwrap();
         assert!(decrypt_config(&encrypted, &wrong).is_err());
     }
+
+    #[test]
+    fn argon2id_reference_vector() {
+        let options = Argon2Options {
+            hash_type: 2,
+            version: 0x13,
+            hash_length: 32,
+            _salt_length: 8,
+            time_cost: 2,
+            parallelism: 1,
+            memory_cost: 65536,
+        };
+        let hash = argon2_hash(b"password".to_vec(), b"somesalt".to_vec(), options).unwrap();
+        assert_eq!(
+            hex::encode(hash),
+            "09316115d5cf24ed5a15a31a3ba326e5cf32edc24702987c02b6566f61913cf7"
+        );
+    }
 }
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
@@ -636,6 +704,7 @@ pub fn run() {
     tauri::Builder::default()
         .invoke_handler(tauri::generate_handler![
             bridge_call,
+            argon2_hash,
             bridge_invoke,
             bridge_send,
             spike_report

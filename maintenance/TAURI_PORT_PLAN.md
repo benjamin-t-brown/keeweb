@@ -371,6 +371,22 @@ Implemented in `src-tauri/src/lib.rs` and `src-tauri/src/bridge.js`:
 - Dialog/other window actions are implemented; automated native-dialog
   click-testing and broader Phase 2 shell parity remain.
 
+### Fix: Argon2id vault open hang
+
+KDBX 4 vaults using Argon2id (including the real `newdatabase2.kdbx`) hung on
+the opening spinner because the renderer's `NativeModules.argon2` call went to
+the Tauri `nativeModuleCall` send channel, which previously had no responder.
+Added:
+
+- Rust `argon2_hash` Tauri command using the RustCrypto `argon2` crate
+  (maps kdbxweb type/version/memory/iterations/parallelism), validated against
+  the Argon2id reference vector in `cargo test --lib` (4 tests pass).
+- JS bridge native-module channel handling for `start` and `argon2`, xored
+  password/salt payloads matching Electron's `byte-utils`, and error replies
+  for unimplemented native commands so futures reject instead of hanging.
+- `NativeModules.argon2` smoke test in WebKitGTK returns the expected
+  reference vector in ~1.3s with 0 JS errors.
+
 ## 10. Definition of done for switching default
 
 - Existing config/keychain files load unchanged; no vault format changes.
