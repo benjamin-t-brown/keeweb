@@ -192,7 +192,9 @@ Done: `maintenance/release-local.sh` verified locally, producing `.deb`,
 AppImage, source-tree tarball, and `SHA256SUMS` in `release/` (rpm is built
 when `rpmbuild` is present; CI installs `rpm`). `.deb` now preserves the
 root-owned 4755 `chrome-sandbox` helper. CI workflow updated with package
-build/upload and tag-triggered GitHub release job.
+build/upload and tag-triggered GitHub release job. Removed the unused upstream
+workflows (`build-run`, Docker deploy, website deploy, PR scan, etc.) from the
+fork so tag pushes only run Local CI and never attempt upstream deploys.
 
 ## Q12 — Clean remaining build-time audit findings (done)
 
