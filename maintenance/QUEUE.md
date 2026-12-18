@@ -237,8 +237,13 @@ tagged releases include a Windows x64 zip before publishing.
 - [x] Write fork/port plan in `maintenance/TAURI_PORT_PLAN.md`.
 - [x] Phase 0 spike on `tauri-port` branch (Rust/Tauri scaffold, bridge stub,
       WebKitGTK WebCrypto/WASM + Demo.kdbx open smoke test).
-- [ ] Phase 1 core host: real Rust fs/config/keychain/dialog/window commands
+- [x] Phase 1 core host: real Rust fs/config/keychain/dialog/window commands
       and save/reopen round-trip test.
+- [ ] Phase 2 shell parity: fs watcher events, tray/menu/single-instance,
+      browser extension/native-messaging host, plugins/offline cache,
+      HTTP/OAuth commands, global shortcuts.
 
 Acceptance (Phase 0): Tauri WebKitGTK loads KeeWeb, bridge exposes
 `window.keewebDesktop`, Demo vault decrypts/renders with no JS errors.
+Acceptance (Phase 1): existing encrypted config/keychain loads in Tauri; local
+vault copy opens, edits, saves, and reopens through UI with real Rust fs.

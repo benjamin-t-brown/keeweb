@@ -4,6 +4,47 @@
     const isWindows = config.platform === 'win32';
     const sep = isWindows ? '\\' : '/';
 
+    function toBytes(data) {
+        if (data instanceof Uint8Array) {
+            return data;
+        }
+        if (data instanceof ArrayBuffer) {
+            return new Uint8Array(data);
+        }
+        if (ArrayBuffer.isView(data)) {
+            return new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
+        }
+        if (typeof data === 'string') {
+            return new TextEncoder().encode(data);
+        }
+        if (Array.isArray(data)) {
+            return Uint8Array.from(data);
+        }
+        if (data && typeof data === 'object' && typeof data.length === 'number') {
+            return Uint8Array.from(data);
+        }
+        return new Uint8Array(0);
+    }
+
+    function bytesToBase64(data) {
+        const bytes = toBytes(data);
+        let binary = '';
+        const chunk = 0x8000;
+        for (let i = 0; i < bytes.length; i += chunk) {
+            binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
+        }
+        return btoa(binary);
+    }
+
+    function base64ToBytes(base64) {
+        const binary = atob(base64 || '');
+        const bytes = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i++) {
+            bytes[i] = binary.charCodeAt(i);
+        }
+        return bytes;
+    }
+
     function joinPath(...parts) {
         const nonEmpty = parts.filter((p) => p !== undefined && p !== null && p !== '').map(String);
         if (!nonEmpty.length) {
@@ -45,7 +86,10 @@
         fileExistsSync: () => false,
         isAppFocused: () => true,
         mainWindowMaximized: () => false,
-        clipboardClear: () => true,
+        clipboardClear: () => {
+            tauriInvoke('bridge_call', { method: 'clipboardClear', args: [] }).catch(() => {});
+            return true;
+        },
         setHookBeforeQuitEvent: () => true,
         watchFs: () => ++watcherId,
         unwatchFs: () => true
@@ -82,20 +126,46 @@
 
     async function call(method, ...args) {
         try {
-            const value = await tauriInvoke('bridge_call', { method, args });
+            let callArgs = args;
+            if (method === 'writeFile') {
+                callArgs = [args[0], bytesToBase64(args[1])];
+            } else if (method === 'readFile') {
+                callArgs = [args[0], args[1] === undefined ? null : args[1]];
+            }
+            const value = await tauriInvoke('bridge_call', { method, args: callArgs });
+            if (method === 'readFile' && typeof value === 'string') {
+                const encoding = args[1];
+                if (encoding !== undefined && encoding !== null && encoding !== '') {
+                    return { ok: true, value };
+                }
+                return { ok: true, value: base64ToBytes(value) };
+            }
             return { ok: true, value };
         } catch (e) {
+            let err = e;
+            if (typeof err === 'string') {
+                try {
+                    const parsed = JSON.parse(err);
+                    if (parsed && typeof parsed === 'object' && parsed.message) {
+                        err = parsed;
+                    }
+                } catch (_) {}
+            }
             const message =
-                typeof e === 'string'
-                    ? e
-                    : e && e.message
-                    ? e.message
-                    : e
-                    ? String(e)
+                typeof err === 'string'
+                    ? err
+                    : err && err.message
+                    ? err.message
+                    : err
+                    ? String(err)
                     : 'Bridge call failed';
             return {
                 ok: false,
-                error: { message, name: 'Error', code: e && e.code ? e.code : null }
+                error: {
+                    message,
+                    name: (err && err.name) || 'Error',
+                    code: (err && err.code) || null
+                }
             };
         }
     }
@@ -124,6 +194,13 @@
         send,
         on
     };
+
+    if (config.openFile) {
+        window.launcherOpenedFile = {
+            data: config.openFile,
+            key: config.openKeyfile || undefined
+        };
+    }
 
     if (config.spike) {
         const errors = [];
@@ -168,6 +245,58 @@
             }
         }
 
+        async function fsSmoke() {
+            const results = {};
+            const dir = config.paths.temp + sep + 'spike-fs';
+            results.mkdir = await call('mkdir', dir);
+            const bytes = new Uint8Array([1, 2, 3, 4, 5, 250]);
+            results.writeBinary = await call('writeFile', joinPath(dir, 'test.bin'), bytes.buffer);
+            const readBinary = await call('readFile', joinPath(dir, 'test.bin'), undefined);
+            results.readBinary = readBinary.ok
+                ? {
+                      type: readBinary.value && readBinary.value.constructor
+                          ? readBinary.value.constructor.name
+                          : typeof readBinary.value,
+                      bytes: Array.from(readBinary.value || [])
+                  }
+                : readBinary;
+            results.writeText = await call('writeFile', joinPath(dir, 'test.txt'), 'hello-tauri');
+            results.readText = await call('readFile', joinPath(dir, 'test.txt'), 'utf8');
+            const stat = await call('statFile', joinPath(dir, 'test.txt'));
+            results.stat = stat.ok
+                ? {
+                      size: stat.value.size,
+                      isFile: stat.value.isFile,
+                      mtimeType: typeof stat.value.mtime
+                  }
+                : stat;
+            const missing = await call('statFile', joinPath(dir, 'missing.txt'));
+            results.missing = missing.ok ? 'unexpected-ok' : missing.error;
+            results.delete = await call('deleteFile', joinPath(dir, 'test.bin'));
+            results.existsAfterDelete = await call('fileExists', joinPath(dir, 'test.bin'));
+            await call('deleteFile', joinPath(dir, 'test.txt'));
+            const clipWrite = await call('clipboardWriteText', 'tauri-clipboard-test');
+            await new Promise((r) => setTimeout(r, 150));
+            const clipRead = await call('clipboardReadText');
+            const clipClear = await call('clipboardClear');
+            results.clipboard = {
+                write: clipWrite,
+                read: clipRead,
+                clear: clipClear
+            };
+            const appSettings = await call('loadConfig', 'app-settings');
+            results.loadConfig = appSettings.ok
+                ? typeof appSettings.value === 'string'
+                    ? { type: 'string', length: appSettings.value.length }
+                    : appSettings
+                : appSettings;
+            const fileInfo = await call('loadConfig', 'file-info');
+            results.fileInfoHasRecent = fileInfo.ok
+                ? typeof fileInfo.value === 'string' && fileInfo.value.includes('newdatabase2')
+                : false;
+            return results;
+        }
+
         async function report(demoClicked, extra) {
             const result = {
                 title: document.title,
@@ -177,6 +306,7 @@
                 userAgent: navigator.userAgent,
                 crypto: await cryptoSmoke(),
                 wasm: wasmSmoke(),
+                fsSmoke: await fsSmoke(),
                 demoClicked,
                 bodyLength: document.body ? document.body.innerText.length : 0,
                 bodyText: document.body ? document.body.innerText.slice(0, 2500) : '',
@@ -186,7 +316,74 @@
             tauriInvoke('spike_report', { report: JSON.stringify(result, null, 2) }).catch(() => {});
         }
 
+        function dispatchKey(target, key, code, opts) {
+            const event = new KeyboardEvent('keydown', {
+                key,
+                code,
+                bubbles: true,
+                cancelable: true,
+                ...opts
+            });
+            Object.defineProperty(event, 'keyCode', { get: () => code });
+            Object.defineProperty(event, 'which', { get: () => code });
+            target.dispatchEvent(event);
+        }
+
+        async function openCliFile() {
+            const started = Date.now();
+            while (Date.now() - started < 12000) {
+                const input = document.querySelector('.open__pass-input');
+                if (input && !input.hasAttribute('readonly') && !input.disabled) {
+                    const setter = Object.getOwnPropertyDescriptor(
+                        HTMLInputElement.prototype,
+                        'value'
+                    ).set;
+                    setter.call(input, config.spikePassword || '');
+                    input.dispatchEvent(new Event('input', { bubbles: true }));
+                    await new Promise((r) => setTimeout(r, 200));
+                    const enter = document.querySelector('.open__pass-enter-btn');
+                    if (enter) {
+                        enter.click();
+                    } else {
+                        input.focus();
+                        dispatchKey(input, 'Enter', 13, {});
+                    }
+                    return true;
+                }
+                await new Promise((r) => setTimeout(r, 300));
+            }
+            return false;
+        }
+
+        async function runOpenFileSpike() {
+            const openedInput = await openCliFile();
+            await new Promise((r) => setTimeout(r, 2500));
+            let edited = false;
+            if (config.spikeEdit) {
+                dispatchKey(document, 'n', 78, { altKey: true });
+                await new Promise((r) => setTimeout(r, 800));
+                edited = true;
+                dispatchKey(document, 's', 83, { ctrlKey: true });
+                await new Promise((r) => setTimeout(r, 1800));
+            }
+            const stat = await call('statFile', config.openFile);
+            await report(false, {
+                openFileMode: true,
+                openFile: config.openFile,
+                openedInput,
+                edited,
+                fileStat: stat.ok ? { size: stat.value.size, mtime: stat.value.mtime } : stat,
+                bodyHasEntries: document.body.innerText.includes('My MacBook')
+            });
+        }
+
         window.addEventListener('DOMContentLoaded', () => {
+            if (config.openFile) {
+                runOpenFileSpike().catch(async (e) => {
+                    await report(false, { openFileMode: true, error: String(e) });
+                });
+                return;
+            }
             let demoClicked = false;
             const started = Date.now();
             const timer = setInterval(async () => {

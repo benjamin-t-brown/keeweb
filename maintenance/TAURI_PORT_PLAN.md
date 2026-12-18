@@ -1,7 +1,7 @@
 # KeeWeb → Tauri v2 port plan
 
-Status: Phase 0 spike complete on `tauri-port`; Phase 1 core host is next.
-The current `local-maintenance` branch remains the stable Electron
+Status: Phase 1 core host verified on `tauri-port`; shell parity (Phase 2) is
+next. The current `local-maintenance` branch remains the stable Electron
 implementation while the port is developed.
 
 ## 1. Goal and scope
@@ -338,6 +338,38 @@ Implemented on branch `tauri-port`:
 - Remaining for Phase 1: replace stubs with real fs/config/keychain/dialog
   commands and verify save/reopen round-trip through the UI and existing
   encrypted config.
+
+## Phase 1 results (core host verified)
+
+Implemented in `src-tauri/src/lib.rs` and `src-tauri/src/bridge.js`:
+
+- Rust commands for real paths, fs (`readFile`/`writeFile` with base64 IPC,
+  `statFile`, `fileExists`, `deleteFile`, `mkdir`), config load/save,
+  clipboard (arboard), save dialog (rfd), openExternal, and basic window
+  actions.
+- Keychain compatibility: Linux lookup/write now talks to Secret Service
+  directly using keytar's attributes (`service=KeeWeb`, `account=settings-key`,
+  label `KeeWeb/settings-key`) rather than keyring crate's default `username`
+  attribute. macOS/Windows use keyring crate.
+- Config encryption matches Electron (AES-256-CBC, 48-byte key from keychain,
+  PKCS7, `.dat`/`.json` fallback) and migrates legacy JSON configs.
+- Tauri bridge intercepts binary file payloads as base64; error codes (e.g.
+  `ENOENT`) are preserved for the renderer.
+- CLI `.kdbx` argument is passed to the existing `launcherOpen` flow.
+- Rust unit tests cover config name validation and AES round-trip/wrong-key
+  rejection (`cargo test --lib`: 3 passed).
+- Integration verified via `KEEWEB_TAURI_SPIKE=1` on WebKitGTK:
+  - Fresh copy of existing `~/.config/KeeWeb` data loads via real keychain key:
+    `loadConfig` returns JSON string, `file-info` contains recent vault, no
+    decrypt errors (keyring item count stayed 1; original key untouched).
+  - fs smoke: binary/text write/read, stat, ENOENT code, delete, exists false.
+  - clipboard write/read/clear round-trip.
+  - Open `/tmp/tauri-demo.kdbx` copy through UI with password, create entry via
+    Alt+N, save via Ctrl+S; file size/mtime updated, Node `kdbxweb` confirms
+    22 entries/1 untitled; relaunching Tauri reopens the saved vault and shows
+    the new entry; 0 JS errors.
+- Dialog/other window actions are implemented; automated native-dialog
+  click-testing and broader Phase 2 shell parity remain.
 
 ## 10. Definition of done for switching default
 
