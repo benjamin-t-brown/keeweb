@@ -1,8 +1,14 @@
 # Local KeeWeb maintenance
 
-This checkout is a local clone of <https://github.com/keeweb/keeweb> with a
-`local-maintenance` branch that adds user-local build/install tooling. The
-upstream remote is still `origin`; pull from it when we want upstream fixes.
+This checkout is forked to <https://github.com/benjamin-t-brown/keeweb> with a
+`local-maintenance` branch that adds user-local build/install tooling.
+
+Remotes:
+
+- `origin` — our fork (`benjamin-t-brown/keeweb`)
+- `upstream` — original project (`keeweb/keeweb`)
+
+Pull from `upstream` when we want upstream fixes and push our work to `origin`.
 
 ## Layout
 
@@ -65,9 +71,11 @@ The launcher detects that automatically on the next start.
 
 ```bash
 cd /home/bbrown/keeweb
-git fetch origin
-git switch master && git merge --ff-only origin/master
+git fetch upstream
+git switch master && git merge --ff-only upstream/master
+git push origin master
 git switch local-maintenance && git rebase master
+git push --force-with-lease origin local-maintenance
 maintenance/install-local.sh
 ```
 
