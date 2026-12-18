@@ -9,6 +9,7 @@ import { Launcher } from 'comp/launcher';
 import { omitEmpty } from 'util/fn';
 import { Features } from 'util/features';
 import { createOAuthSession } from 'storage/pkce';
+import { Bytes } from 'util/data/bytes';
 
 const MaxRequestRetries = 3;
 
@@ -140,21 +141,21 @@ class StorageBase {
     }
 
     _httpRequestLauncher(config, onLoad) {
-        Launcher.remoteApp().httpRequest(
+        Launcher.httpRequest(
             config,
             (level, ...args) => this.logger[level](...args),
             ({ status, response, headers }) => {
-                response = Buffer.from(response, 'hex');
+                response = Bytes.hexToBytes(response);
                 if (config.responseType === 'json') {
                     try {
-                        response = JSON.parse(response.toString('utf8'));
+                        response = JSON.parse(new TextDecoder().decode(response));
                     } catch (e) {
                         return config.error && config.error('json parse error');
                     }
                 } else {
                     response = response.buffer.slice(
                         response.byteOffset,
-                        response.byteOffset + response.length
+                        response.byteOffset + response.byteLength
                     );
                 }
                 onLoad({

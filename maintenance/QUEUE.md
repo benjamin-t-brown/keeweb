@@ -136,14 +136,28 @@ namespaces restricted), so Q3's sandbox helper remains required until run.
 
 ## Q9 — Harden renderer security
 
-- [ ] Move from `nodeIntegration: true`, `contextIsolation: false`,
+- [x] Move from `nodeIntegration: true`, `contextIsolation: false`,
       `enableRemoteModule: true` (`desktop/main.js`) to preload +
       `contextBridge` + validated IPC handlers.
-- [ ] Keep strict CSP and navigation blocking; deny all unexpected permissions.
-- [ ] Document trust model for vaults, attachments, and plugins.
+- [x] Keep strict CSP and navigation blocking; deny all unexpected permissions.
+- [x] Document trust model for vaults, attachments, and plugins.
 
 Acceptance: renderer has no direct Node/remote access; app features still work
 through narrow, validated IPC API.
+
+Done: main window now uses `contextIsolation: true`, `sandbox: true`,
+`nodeIntegration: false`, and `desktop/preload.js` exposes only
+`window.keewebDesktop` (sync/call helpers, whitelisted existing IPC channels,
+and allow-listed events). `desktop/scripts/ipc-handlers/desktop-api.js`
+implements typed/validated main-process handlers for paths, config, files,
+fs watchers, clipboard, dialogs, window actions, HTTP requests, proxy lookup,
+and OAuth listener. Removed `@electron/remote` dependency and asar copy.
+Replaced remaining renderer Node `Buffer`/`process`/`require` usages in
+storage, transport, updater, challenge-response/YubiKey code; adapted
+copy/paste to Electron 45's async clipboard API. Verified via CDP: renderer
+`process`/`require`/`Buffer` are undefined; file read/write/stat/delete/watch,
+clipboard, spawn, and UI startup work; 85 tests pass; clean build/install
+preserves the root-owned sandbox helper (`0:4755`).
 
 ## Q10 — Fix startup "Add Keyboard Shortcuts" modal on Wayland (done)
 

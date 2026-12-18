@@ -1,62 +1,57 @@
 import EventEmitter from 'events';
-import { Logger } from 'util/logger';
 import { Launcher } from 'comp/launcher';
 import { KeeWebLogo } from 'const/inline-images';
+import { Logger } from 'util/logger';
 import oauthPageTemplate from 'templates/oauth/complete.hbs';
 
 const DefaultPort = 48149;
 const logger = new Logger('storage-oauth-listener');
 
 const StorageOAuthListener = {
-    server: null,
+    listener: null,
 
     listen(storageName) {
-        if (this.server) {
-            this.stop();
-        }
+        this.stop();
+        const listener = new EventEmitter();
+        listener.redirectUri = `http://localhost:${DefaultPort}/oauth-result/${storageName}.html`;
+        this.listener = listener;
 
-        const listener = {};
-        Object.keys(EventEmitter.prototype).forEach((key) => {
-            listener[key] = EventEmitter.prototype[key];
-        });
-
-        const http = Launcher.req('http');
-        let resultHandled = false;
-        const server = http.createServer((req, resp) => {
-            resp.writeHead(200, 'OK', {
-                'Content-Type': 'text/html; charset=UTF-8'
+        logger.info(`Starting OAuth listener on port ${DefaultPort}...`);
+        const pageHtml = oauthPageTemplate({ logoSrc: KeeWebLogo });
+        Launcher.oAuthListen(storageName, pageHtml)
+            .then(() => {
+                if (this.listener === listener) {
+                    listener.emit('ready');
+                }
+            })
+            .catch((err) => {
+                logger.error('Failed to start OAuth listener', err);
+                if (this.listener === listener) {
+                    listener.emit(
+                        'error',
+                        'Failed to start OAuth listener: ' + (err?.message || err)
+                    );
+                }
             });
-            resp.end(oauthPageTemplate({ logoSrc: KeeWebLogo }));
-            if (!resultHandled) {
-                this.stop();
-                this.handleResult(req.url, listener);
-                resultHandled = true;
-            }
-        });
-
-        const port = DefaultPort;
-
-        logger.info(`Starting OAuth listener on port ${port}...`);
-        server.listen(port);
-
-        server.on('error', (err) => {
-            logger.error('Failed to start OAuth listener', err);
-            listener.emit('error', 'Failed to start OAuth listener: ' + err);
-            server.close();
-        });
-        server.on('listening', () => {
-            this.server = server;
-            listener.emit('ready');
-        });
-
-        listener.redirectUri = `http://localhost:${port}/oauth-result/${storageName}.html`;
         return listener;
     },
 
     stop() {
-        if (this.server) {
-            this.server.close();
+        if (this.listener) {
+            this.listener = null;
+            Launcher.oAuthStop();
             logger.info('OAuth listener stopped');
+        }
+    },
+
+    handleEvent(event) {
+        if (!this.listener || !event) {
+            return;
+        }
+        if (event.type === 'url') {
+            this.handleResult(event.url, this.listener);
+        } else if (event.type === 'error') {
+            this.listener.emit('error', event.error);
         }
     },
 
@@ -72,5 +67,9 @@ const StorageOAuthListener = {
         listener.emit('result', { state, code });
     }
 };
+
+if (Launcher) {
+    Launcher.ipcOn('oauth-listener-event', (event) => StorageOAuthListener.handleEvent(event));
+}
 
 export { StorageOAuthListener };

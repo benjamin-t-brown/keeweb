@@ -145,13 +145,6 @@ module.exports = function (grunt) {
                 expand: true,
                 nonull: true
             },
-            'desktop-electron-remote': {
-                cwd: 'node_modules/@electron/remote/',
-                src: ['**', '!**/*.map'],
-                dest: 'tmp/desktop/app/node_modules/@electron/remote/',
-                expand: true,
-                nonull: true
-            },
             'desktop-darwin-installer-helper-x64': {
                 cwd: 'tmp/desktop/KeeWeb Installer.app',
                 src: '**',

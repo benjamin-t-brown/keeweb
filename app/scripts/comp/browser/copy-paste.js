@@ -11,9 +11,13 @@ const CopyPaste = {
             const clipboardSeconds = AppSettingsModel.clipboardSeconds;
             if (clipboardSeconds > 0) {
                 const clearClipboard = () => {
-                    if (Launcher.getClipboardText() === text) {
-                        Launcher.clearClipboardText();
-                    }
+                    Launcher.getClipboardText()
+                        .then((clipboardText) => {
+                            if (clipboardText === text) {
+                                Launcher.clearClipboardText();
+                            }
+                        })
+                        .catch(() => {});
                 };
                 Events.on('main-window-will-close', clearClipboard);
                 setTimeout(() => {

@@ -6,7 +6,6 @@ if (process.send && process.argv.includes('--native-module-host')) {
 }
 
 const electron = require('electron');
-const remoteMain = require('@electron/remote/main');
 const path = require('path');
 const fs = require('fs');
 const url = require('url');
@@ -19,8 +18,6 @@ perfTimestamps?.push({ name: 'loading app requires', ts: process.hrtime() });
 
 const main = electron.app;
 const logger = new Logger('remote-app');
-
-remoteMain.initialize();
 
 let mainWindow = null;
 let appIcon = null;
@@ -124,8 +121,8 @@ main.on('ready', () => {
 
     settingsPromise
         .then(() => {
-            createMainWindow();
             setupIpcHandlers();
+            createMainWindow();
             setGlobalShortcuts(appSettings);
             subscribePowerEvents();
             hookRequestHeaders();
@@ -298,10 +295,11 @@ function createMainWindow() {
         frame: !frameless,
         backgroundColor: bgColor,
         webPreferences: {
-            contextIsolation: false,
+            preload: path.join(__dirname, 'preload.js'),
+            contextIsolation: true,
+            sandbox: true,
             backgroundThrottling: false,
-            nodeIntegration: true,
-            nodeIntegrationInWorker: true,
+            nodeIntegration: false,
             spellcheck: false,
             v8CacheOptions: 'none'
         }
@@ -310,7 +308,6 @@ function createMainWindow() {
         windowOptions.icon = path.join(__dirname, 'img', 'icon.png');
     }
     mainWindow = new electron.BrowserWindow(windowOptions);
-    remoteMain.enable(mainWindow.webContents);
     logProgress('creating main window');
 
     mainWindow.loadURL(htmlPath);
@@ -491,16 +488,16 @@ function mainWindowClosing() {
     updateMainWindowPositionIfPending();
 }
 
-function mainWindowClosed() {
-    main.removeAllListeners('remote-app-event');
-}
+function mainWindowClosed() {}
 
 function emitRemoteEvent(e, arg) {
-    if (mainWindow && mainWindow.webContents) {
-        main.emit('remote-app-event', {
-            name: e,
-            data: arg
-        });
+    if (mainWindow && mainWindow.webContents && !mainWindow.isDestroyed()) {
+        try {
+            mainWindow.webContents.send('remote-app-event', {
+                name: e,
+                data: arg
+            });
+        } catch (err) {}
     }
 }
 
@@ -992,59 +989,80 @@ function migrateOldConfigs(key) {
     return Promise.all(promises);
 }
 
-function httpRequest(config, log, onLoad) {
-    // eslint-disable-next-line node/no-deprecated-api
-    const opts = url.parse(config.url);
+function httpRequest(config) {
+    return new Promise((resolve, reject) => {
+        // eslint-disable-next-line node/no-deprecated-api
+        const opts = url.parse(config.url);
 
-    opts.method = config.method || 'GET';
-    opts.headers = {
-        'User-Agent': mainWindow.webContents.userAgent,
-        ...config.headers
-    };
-    opts.timeout = 60000;
-
-    let data;
-    if (config.data) {
-        if (config.dataIsMultipart) {
-            data = Buffer.concat(config.data.map((chunk) => Buffer.from(chunk)));
-        } else {
-            data = Buffer.from(config.data);
-        }
-        // Electron's API doesn't like that, while node.js needs it
-        // opts.headers['Content-Length'] = data.byteLength;
-    }
-
-    const req = electron.net.request(opts);
-
-    req.on('response', (res) => {
-        const chunks = [];
-        const onClose = () => {
-            log('info', 'HTTP response', opts.method, config.url, res.statusCode, res.headers);
-            onLoad({
-                status: res.statusCode,
-                response: Buffer.concat(chunks).toString('hex'),
-                headers: res.headers
-            });
+        opts.method = config.method || 'GET';
+        opts.headers = {
+            'User-Agent': mainWindow?.webContents?.userAgent || 'KeeWeb',
+            ...config.headers
         };
-        res.on('data', (chunk) => {
-            chunks.push(chunk);
+        opts.timeout = 60000;
+
+        let data;
+        if (config.data) {
+            if (config.dataIsMultipart) {
+                const chunks = config.data.map((chunk) => {
+                    if (typeof chunk === 'string') {
+                        return Buffer.from(chunk);
+                    }
+                    if (chunk instanceof ArrayBuffer) {
+                        return Buffer.from(new Uint8Array(chunk));
+                    }
+                    if (ArrayBuffer.isView(chunk)) {
+                        return Buffer.from(chunk.buffer, chunk.byteOffset, chunk.byteLength);
+                    }
+                    return Buffer.from(chunk);
+                });
+                data = Buffer.concat(chunks);
+            } else if (typeof config.data === 'string') {
+                data = Buffer.from(config.data);
+            } else if (config.data instanceof ArrayBuffer) {
+                data = Buffer.from(new Uint8Array(config.data));
+            } else if (ArrayBuffer.isView(config.data)) {
+                data = Buffer.from(
+                    config.data.buffer,
+                    config.data.byteOffset,
+                    config.data.byteLength
+                );
+            } else {
+                data = Buffer.from(config.data);
+            }
+            // Electron's API doesn't like that, while node.js needs it
+            // opts.headers['Content-Length'] = data.byteLength;
+        }
+
+        const req = electron.net.request(opts);
+
+        req.on('response', (res) => {
+            const chunks = [];
+            res.on('data', (chunk) => {
+                chunks.push(chunk);
+            });
+            res.on('end', () => {
+                logger.info('HTTP response', opts.method, config.url, res.statusCode);
+                resolve({
+                    status: res.statusCode,
+                    response: Buffer.concat(chunks).toString('hex'),
+                    headers: res.headers
+                });
+            });
         });
-        res.on('end', () => {
-            onClose();
+        req.on('error', (e) => {
+            logger.error('HTTP error', opts.method, config.url, e);
+            reject(new Error('network error'));
         });
+        req.on('timeout', () => {
+            req.abort();
+            reject(new Error('timeout'));
+        });
+        if (data) {
+            req.write(data);
+        }
+        req.end();
     });
-    req.on('error', (e) => {
-        log('error', 'HTTP error', opts.method, config.url, e);
-        return config.error && config.error('network error', {});
-    });
-    req.on('timeout', () => {
-        req.abort();
-        return config.error && config.error('timeout', {});
-    });
-    if (data) {
-        req.write(data);
-    }
-    req.end();
 }
 
 function setupIpcHandlers() {

@@ -7,6 +7,7 @@ import { Locale } from 'util/locale';
 import { Timeouts } from 'const/timeouts';
 import { Launcher } from 'comp/launcher';
 import { AppSettingsModel } from 'models/app-settings-model';
+import { Bytes } from 'util/data/bytes';
 
 const logger = new Logger('chal-resp');
 
@@ -23,14 +24,14 @@ const ChalRespCalculator = {
         }
         return (challenge) => {
             return new Promise((resolve, reject) => {
-                challenge = Buffer.from(challenge);
-                const hexChallenge = challenge.toString('hex');
+                challenge = Bytes.toUint8Array(challenge);
+                const hexChallenge = Bytes.bytesToHex(challenge);
 
                 const cacheKey = this.getCacheKey(params);
                 const respFromCache = this.cache[cacheKey]?.[hexChallenge];
                 if (respFromCache) {
                     logger.debug('Found ChalResp in cache');
-                    return resolve(Buffer.from(respFromCache, 'hex'));
+                    return resolve(Bytes.hexToBytes(respFromCache));
                 }
 
                 if (!AppSettingsModel.enableUsb) {
@@ -107,8 +108,8 @@ const ChalRespCalculator = {
                 this.cache[cacheKey] = {};
             }
 
-            const hexChallenge = challenge.toString('hex');
-            this.cache[cacheKey][hexChallenge] = response.toString('hex');
+            const hexChallenge = Bytes.bytesToHex(challenge);
+            this.cache[cacheKey][hexChallenge] = Bytes.bytesToHex(response);
 
             logger.info('Calculated YubiKey ChalResp');
             callback(null, response);

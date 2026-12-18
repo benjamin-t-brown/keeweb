@@ -90,9 +90,11 @@ Keep local tooling in `maintenance/` so upstream rebases stay trivial.
 
 - This checks out upstream at `v1.18.9` (master, commit `ad7891de`) plus local
   maintenance changes.
-- Electron was upgraded to 45.8.1 (patched Chromium). Until Q9 is done the
-  renderer still uses `@electron/remote` as a temporary bridge for legacy
-  UI code; `@electron/remote` is copied into the packaged app asar.
+- Electron was upgraded to 45.8.1 (patched Chromium). The renderer is hardened:
+  `contextIsolation: true`, `sandbox: true`, `nodeIntegration: false`, with a
+  minimal `desktop/preload.js` bridge (`window.keewebDesktop`) and validated
+  IPC handlers in `desktop/scripts/ipc-handlers/desktop-api.js`. The legacy
+  `@electron/remote` dependency has been removed.
 - KeePassXC is still installed as a snap only because removing it needs sudo:
   `sudo snap remove keepassxc`. Vault files are standard KDBX and remain usable
   by either app.

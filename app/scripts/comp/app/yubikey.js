@@ -7,6 +7,7 @@ import { AppSettingsModel } from 'models/app-settings-model';
 import { Timeouts } from 'const/timeouts';
 import { YubiKeyProductIds, YubiKeyChallengeSize } from 'const/hardware';
 import { Locale } from 'util/locale';
+import { Bytes } from 'util/data/bytes';
 
 const logger = new Logger('yubikey');
 
@@ -261,15 +262,15 @@ const YubiKey = {
         const { vid, pid, serial, slot } = chalResp;
         const yubiKey = { vid, pid, serial };
 
-        challenge = Buffer.from(challenge);
+        challenge = Bytes.toUint8Array(challenge);
 
         // https://github.com/Yubico/yubikey-personalization-gui/issues/86
         // https://github.com/keepassxreboot/keepassxc/blob/develop/src/keys/drivers/YubiKey.cpp#L318
 
         const padLen = YubiKeyChallengeSize - challenge.byteLength;
 
-        const paddedChallenge = Buffer.alloc(YubiKeyChallengeSize, padLen);
-        challenge.copy(paddedChallenge);
+        const paddedChallenge = new Uint8Array(YubiKeyChallengeSize).fill(padLen);
+        paddedChallenge.set(challenge.subarray(0, YubiKeyChallengeSize));
 
         NativeModules.yubiKeyChallengeResponse(
             yubiKey,
@@ -277,7 +278,7 @@ const YubiKey = {
             slot,
             (err, result) => {
                 if (result) {
-                    result = Buffer.from(result);
+                    result = Bytes.toUint8Array(result);
                 }
                 if (err) {
                     err.ykError = true;

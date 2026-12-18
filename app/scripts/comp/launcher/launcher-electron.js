@@ -1,3 +1,4 @@
+import EventEmitter from 'events';
 import { Events } from 'framework/events';
 import { StartProfiler } from 'comp/app/start-profiler';
 import { RuntimeInfo } from 'const/runtime-info';
@@ -7,154 +8,154 @@ import { noop } from 'util/fn';
 
 const logger = new Logger('launcher');
 
+const DesktopBridge = window.keewebDesktop;
+
+function unwrapResult(result) {
+    if (!result) {
+        throw new Error('No response from desktop bridge');
+    }
+    if (!result.ok) {
+        const error = new Error(result.error?.message || 'Desktop bridge error');
+        if (result.error?.name) {
+            error.name = result.error.name;
+        }
+        if (result.error?.code) {
+            error.code = result.error.code;
+        }
+        throw error;
+    }
+    return result.value;
+}
+
+function bridgeCall(method, ...args) {
+    return DesktopBridge.call(method, ...args).then(unwrapResult);
+}
+
+function bridgeCallSync(method, ...args) {
+    return unwrapResult(DesktopBridge.sync(method, ...args));
+}
+
+const fileWatchers = {};
+
+if (DesktopBridge) {
+    DesktopBridge.on('keeweb-fs-watch', (id, eventType, fileName) => {
+        const watcher = fileWatchers[id];
+        if (watcher) {
+            watcher.emit('change', eventType, fileName);
+        }
+    });
+}
+
 const Launcher = {
     name: 'electron',
-    version: window.process.versions.electron,
+    version: DesktopBridge.version,
     autoTypeSupported: true,
     thirdPartyStoragesSupported: true,
     clipboardSupported: true,
-    req: window.require,
     platform() {
-        return process.platform;
+        return DesktopBridge.platform;
     },
     arch() {
-        return process.arch;
-    },
-    electron() {
-        return this.req('electron');
-    },
-    remote() {
-        return this.req('@electron/remote');
-    },
-    remoteApp() {
-        return this.remote().app;
-    },
-    remReq(mod) {
-        return this.remote().require(mod);
+        return DesktopBridge.arch;
     },
     openLink(href) {
         if (/^(http|https|ftp|sftp|mailto):/i.test(href)) {
-            this.electron().shell.openExternal(href);
+            bridgeCall('openExternal', href).catch(noop);
         }
     },
     devTools: true,
     openDevTools() {
-        this.remote().getCurrentWindow().webContents.openDevTools({ mode: 'bottom' });
+        bridgeCall('openDevTools').catch(noop);
     },
     getSaveFileName(defaultPath, callback) {
-        if (defaultPath) {
-            const homePath = this.remReq('electron').app.getPath('userDesktop');
-            defaultPath = this.joinPath(homePath, defaultPath);
-        }
-        this.remReq('electron')
-            .dialog.showSaveDialog({
-                title: Locale.launcherSave,
-                defaultPath,
-                filters: [{ name: Locale.launcherFileFilter, extensions: ['kdbx'] }]
-            })
-            .then((res) => callback(res.filePath));
+        bridgeCall('showSaveDialog', {
+            title: Locale.launcherSave,
+            defaultPath,
+            filters: [{ name: Locale.launcherFileFilter, extensions: ['kdbx'] }]
+        })
+            .then((filePath) => callback(filePath))
+            .catch(() => callback(null));
     },
     getUserDataPath(fileName) {
-        if (!this.userDataPath) {
-            this.userDataPath = this.remoteApp().getPath('userData');
-        }
-        return this.joinPath(this.userDataPath, fileName || '');
+        return bridgeCallSync('getUserDataPath', fileName);
     },
     getTempPath(fileName) {
-        let tempPath = this.joinPath(this.remoteApp().getPath('temp'), 'KeeWeb');
-        const fs = this.req('fs');
-        if (!fs.existsSync(tempPath)) {
-            fs.mkdirSync(tempPath);
-        }
-        if (fileName) {
-            tempPath = this.joinPath(tempPath, fileName);
-        }
-        return tempPath;
+        return bridgeCallSync('getTempPath', fileName);
     },
     getDocumentsPath(fileName) {
-        return this.joinPath(this.remoteApp().getPath('documents'), fileName || '');
+        return bridgeCallSync('getDocumentsPath', fileName);
     },
     getAppPath(fileName) {
-        const dirname = this.req('path').dirname;
-        const appPath = __dirname.endsWith('app.asar') ? __dirname : this.remoteApp().getAppPath();
-        return this.joinPath(dirname(appPath), fileName || '');
+        return bridgeCallSync('getAppPath', fileName);
     },
     getWorkDirPath(fileName) {
-        return this.joinPath(process.cwd(), fileName || '');
+        return bridgeCallSync('getWorkDirPath', fileName);
     },
     joinPath(...parts) {
-        return this.req('path').join(...parts);
+        return bridgeCallSync('pathJoin', parts);
     },
     writeFile(path, data, callback) {
-        this.req('fs').writeFile(path, window.Buffer.from(data), callback);
+        bridgeCall('writeFile', path, data)
+            .then(() => callback && callback())
+            .catch((err) => callback && callback(err));
     },
     readFile(path, encoding, callback) {
-        this.req('fs').readFile(path, encoding, (err, contents) => {
-            const data = typeof contents === 'string' ? contents : new Uint8Array(contents);
-            callback(data, err);
-        });
+        bridgeCall('readFile', path, encoding)
+            .then((contents) => {
+                const data = typeof contents === 'string' ? contents : new Uint8Array(contents);
+                callback(data);
+            })
+            .catch((err) => callback(undefined, err));
     },
     fileExists(path, callback) {
-        const fs = this.req('fs');
-        fs.access(path, fs.constants.F_OK, (err) => callback(!err));
+        bridgeCall('fileExists', path)
+            .then((exists) => callback(exists))
+            .catch(() => callback(false));
     },
     fileExistsSync(path) {
-        const fs = this.req('fs');
-        return !fs.accessSync(path, fs.constants.F_OK);
+        return bridgeCallSync('fileExistsSync', path);
     },
     deleteFile(path, callback) {
-        this.req('fs').unlink(path, callback || noop);
+        bridgeCall('deleteFile', path)
+            .then(() => callback && callback())
+            .catch((err) => callback && callback(err));
     },
     statFile(path, callback) {
-        this.req('fs').stat(path, (err, stats) => callback(stats, err));
+        bridgeCall('statFile', path)
+            .then((statData) => {
+                const stat = {
+                    ...statData,
+                    mtime: new Date(statData.mtime)
+                };
+                callback(stat);
+            })
+            .catch((err) => callback(undefined, err));
     },
     mkdir(dir, callback) {
-        const fs = this.req('fs');
-        const path = this.req('path');
-        const stack = [];
-
-        const collect = function (dir, stack, callback) {
-            fs.exists(dir, (exists) => {
-                if (exists) {
-                    return callback();
-                }
-
-                stack.unshift(dir);
-                const newDir = path.dirname(dir);
-                if (newDir === dir || !newDir || newDir === '.' || newDir === '/') {
-                    return callback();
-                }
-
-                collect(newDir, stack, callback);
-            });
-        };
-
-        const create = function (stack, callback) {
-            if (!stack.length) {
-                return callback();
-            }
-
-            fs.mkdir(stack.shift(), (err) => (err ? callback(err) : create(stack, callback)));
-        };
-
-        collect(dir, stack, () => create(stack, callback));
+        bridgeCall('mkdir', dir)
+            .then(() => callback && callback())
+            .catch((err) => callback && callback(err));
     },
     parsePath(fileName) {
-        const path = this.req('path');
-        return {
-            path: fileName,
-            dir: path.dirname(fileName),
-            file: path.basename(fileName)
-        };
+        return bridgeCallSync('parsePath', fileName);
     },
     createFsWatcher(path) {
-        return this.req('fs').watch(path, { persistent: false });
+        const watcher = new EventEmitter();
+        const id = bridgeCallSync('watchFs', path);
+        fileWatchers[id] = watcher;
+        watcher.close = () => {
+            delete fileWatchers[id];
+            try {
+                bridgeCallSync('unwatchFs', id);
+            } catch (e) {}
+        };
+        return watcher;
     },
     loadConfig(name) {
-        return this.remoteApp().loadConfig(name);
+        return bridgeCall('loadConfig', name);
     },
     saveConfig(name, data) {
-        return this.remoteApp().saveConfig(name, data);
+        return bridgeCall('saveConfig', name, data);
     },
     preventExit(e) {
         e.returnValue = false;
@@ -165,13 +166,8 @@ const Launcher = {
         this.requestExit();
     },
     requestExit() {
-        const app = this.remoteApp();
-        app.setHookBeforeQuitEvent(false);
-        if (this.pendingUpdateFile) {
-            app.restartAndUpdate(this.pendingUpdateFile);
-        } else {
-            app.quit();
-        }
+        const pendingUpdateFile = this.pendingUpdateFile;
+        bridgeCall('quitApp', pendingUpdateFile || null).catch(noop);
     },
     requestRestartAndUpdate(updateFilePath) {
         this.pendingUpdateFile = updateFilePath;
@@ -181,66 +177,48 @@ const Launcher = {
         this.pendingUpdateFile = undefined;
     },
     setClipboardText(text) {
-        return this.electron().clipboard.writeText(text);
+        return bridgeCall('clipboardWriteText', text);
     },
     getClipboardText() {
-        return this.electron().clipboard.readText();
+        return bridgeCall('clipboardReadText');
     },
     clearClipboardText() {
-        const { clipboard } = this.electron();
-        clipboard.clear();
-        if (process.platform === 'linux') {
-            clipboard.clear('selection');
-        }
+        bridgeCallSync('clipboardClear');
     },
     quitOnRealQuitEventIfMinimizeOnQuitIsEnabled() {
         return !!this.pendingUpdateFile;
     },
     minimizeApp() {
-        this.remoteApp().minimizeApp({
+        bridgeCall('minimizeApp', {
             restore: Locale.menuRestoreApp.replace('{}', 'KeeWeb'),
             quit: Locale.menuQuitApp.replace('{}', 'KeeWeb')
-        });
+        }).catch(noop);
     },
     canDetectOsSleep() {
-        return process.platform !== 'linux';
+        return this.platform() !== 'linux';
     },
     updaterEnabled() {
-        return process.platform !== 'linux';
-    },
-    getMainWindow() {
-        return this.remoteApp().getMainWindow();
+        return false;
     },
     resolveProxy(url, callback) {
-        const window = this.getMainWindow();
-        const session = window.webContents.session;
-        session.resolveProxy(url).then((proxy) => {
-            const match = /^proxy\s+([\w\.]+):(\d+)+\s*/i.exec(proxy);
-            proxy = match && match[1] ? { host: match[1], port: +match[2] } : null;
-            callback(proxy);
-        });
+        bridgeCall('resolveProxy', url)
+            .then((proxy) => callback(proxy))
+            .catch(() => callback(null));
     },
     hideApp() {
-        const app = this.remoteApp();
-        if (this.platform() === 'darwin') {
-            app.hide();
-        } else {
-            app.minimizeThenHideIfInTray();
-        }
+        bridgeCall('hideApp').catch(noop);
     },
     isAppFocused() {
-        return !!this.remote().BrowserWindow.getFocusedWindow();
+        return bridgeCallSync('isAppFocused');
     },
     showMainWindow() {
-        this.remoteApp().showAndFocusMainWindow();
+        bridgeCall('showAndFocusMainWindow').catch(noop);
     },
     spawn(config) {
         const ts = logger.ts();
-        const { ipcRenderer } = this.electron();
         let { complete } = config;
         delete config.complete;
-        ipcRenderer
-            .invoke('spawnProcess', config)
+        DesktopBridge.invoke('spawnProcess', config)
             .then((res) => {
                 if (res.err) {
                     logger.error('spawn error: ' + config.cmd + ', ' + logger.ts(ts), res.err);
@@ -278,22 +256,69 @@ const Launcher = {
         }
     },
     setGlobalShortcuts(appSettings) {
-        this.remoteApp().setGlobalShortcuts(appSettings);
+        const values = {};
+        for (const key of Object.keys(appSettings)) {
+            values[key] = appSettings[key];
+        }
+        bridgeCall('setGlobalShortcuts', values).catch(noop);
     },
     globalShortcutsSupported() {
-        return this.remoteApp().globalShortcutsSupported();
+        return !!DesktopBridge.globalShortcutsSupported;
     },
     minimizeMainWindow() {
-        this.getMainWindow().minimize();
+        bridgeCall('minimizeMainWindow').catch(noop);
     },
     maximizeMainWindow() {
-        this.getMainWindow().maximize();
+        bridgeCall('maximizeMainWindow').catch(noop);
     },
     restoreMainWindow() {
-        this.getMainWindow().restore();
+        bridgeCall('restoreMainWindow').catch(noop);
     },
     mainWindowMaximized() {
-        return this.getMainWindow().isMaximized();
+        return bridgeCallSync('mainWindowMaximized');
+    },
+    httpRequest(config, log, onLoad) {
+        const payload = {
+            url: config.url,
+            method: config.method,
+            headers: config.headers,
+            data: config.data,
+            dataIsMultipart: config.dataIsMultipart
+        };
+        bridgeCall('httpRequest', payload)
+            .then((res) => onLoad(res))
+            .catch((err) => {
+                log?.('error', 'HTTP error', config.method || 'GET', config.url, err);
+                return config.error && config.error(err.message || 'network error', {});
+            });
+    },
+    httpGet(config) {
+        const payload = {
+            url: config.url,
+            file: config.file,
+            cache: !!config.cache,
+            text: !!config.text,
+            json: !!config.json,
+            noRedirect: !!config.noRedirect
+        };
+        bridgeCall('httpGet', payload)
+            .then((result) => config.success(result))
+            .catch((err) => config.error && config.error(err.message || err));
+    },
+    oAuthListen(storageName, html) {
+        return bridgeCall('oauthListen', storageName, html);
+    },
+    oAuthStop() {
+        return bridgeCall('oauthStop').catch(noop);
+    },
+    ipcInvoke(channel, ...args) {
+        return DesktopBridge.invoke(channel, ...args);
+    },
+    ipcSend(channel, ...args) {
+        return DesktopBridge.send(channel, ...args);
+    },
+    ipcOn(channel, listener) {
+        return DesktopBridge.on(channel, listener);
     }
 };
 
@@ -312,21 +337,22 @@ if (window.launcherOpenedFile) {
     Launcher.openFile(window.launcherOpenedFile);
     delete window.launcherOpenedFile;
 }
+
 Events.on('app-ready', () =>
     setTimeout(() => {
         Launcher.checkOpenFiles();
-        Launcher.remoteApp().setAboutPanelOptions({
+        bridgeCall('setAboutPanelOptions', {
             applicationVersion: RuntimeInfo.version,
             version: RuntimeInfo.commit
-        });
+        }).catch(noop);
     }, 0)
 );
 
-if (process.platform === 'darwin') {
-    Launcher.remoteApp().setHookBeforeQuitEvent(true);
+if (DesktopBridge.platform === 'darwin') {
+    bridgeCall('setHookBeforeQuitEvent', true).catch(noop);
 }
 
-Launcher.remoteApp().on('remote-app-event', (e) => {
+DesktopBridge.on('remote-app-event', (e) => {
     if (window.debugRemoteAppEvents) {
         logger.debug('remote-app-event', e.name);
     }
