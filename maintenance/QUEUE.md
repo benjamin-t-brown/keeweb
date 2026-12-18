@@ -1,0 +1,97 @@
+# Local KeeWeb improvement queue
+
+Statuses: `[ ]` todo, `[~]` in progress / partially done, `[x]` done.
+Work through in order; commit each completed item separately on `local-maintenance`.
+
+## Q1 — Verify the real vault round-trip (user action)
+
+- [ ] Back up `~/GoogleDrive/newdatabase2.kdbx`.
+- [ ] Open the vault in the built KeeWeb desktop app and confirm entries load.
+- [ ] Make a harmless edit, save, reopen, and confirm the change persisted.
+- [ ] Only then remove KeePassXC: `sudo snap remove keepassxc`.
+
+Acceptance: vault opens, saves, and reopens in KeeWeb; backup exists.
+
+## Q2 — Disable upstream auto-update in our fork
+
+- [ ] Stop the app from silently installing upstream builds from
+      `app.keeweb.info`.
+- [ ] Default auto-update setting to off for new configs and ignore any
+      persisted `autoUpdate: 'install'` behavior in this fork.
+- [ ] Keep manual update reporting harmless/disabled.
+
+Acceptance: app does not fetch or install upstream updates automatically.
+
+## Q3 — Enable Chromium sandbox / packaging
+
+- [ ] Add helper/documentation to apply root ownership + mode 4755 to
+      `~/.local/opt/keeweb/chrome-sandbox` (needs user's sudo password).
+- [ ] Launcher already drops `--no-sandbox` when sandbox helper is valid.
+- [ ] Later packaging: AppImage/deb that ships a correctly sandboxed build.
+
+Acceptance: launched app runs with Chromium sandbox enabled.
+
+## Q4 — Remove/disable unneeded external service calls
+
+- [ ] Avoid sending entry URLs/hosts to `services.keeweb.info` favicon proxy.
+- [ ] Disable default plugin auto-update / remote plugin gallery fetch where
+      not explicitly requested by the user.
+- [ ] Default cloud storage integrations to off for this local-only build.
+- [ ] Document remaining outbound endpoints we intentionally keep (links,
+      update disabled).
+
+Acceptance: opening/browsing a local vault makes no unexpected outbound
+requests; plugin gallery only loads when user opens plugin settings.
+
+## Q5 — Fix broken `npm ci` / PhantomJS workaround
+
+- [ ] Replace `jsqrcode` git dependency (which pulls dead PhantomJS 1.9.7
+      postinstall) with pinned tarball/vendored copy.
+- [ ] Regenerate lockfile cleanly.
+- [ ] Remove `npm ci --ignore-scripts` workaround from build script if plain
+      `npm ci` now succeeds; otherwise keep minimal documented workaround.
+- [ ] Verify `maintenance/build-local.sh --clean` succeeds.
+
+Acceptance: plain `npm ci` succeeds on Node 20.20.2 without HTTP 410 failure.
+
+## Q6 — Patch vulnerable runtime libraries
+
+- [ ] Enumerate direct/runtime vulnerabilities from `npm audit --omit=dev`.
+- [ ] Update `dompurify` (critical), `adm-zip` (high), and XML parsing path
+      (`@xmldom/xmldom` / `kdbxweb` dependency) to patched versions.
+- [ ] Rebuild and smoke test app; add/run KDBX round-trip test if feasible.
+- [ ] Record remaining audit findings that are build-time only.
+
+Acceptance: no known high/critical advisories in libraries actually shipped
+in the renderer/desktop runtime (or documented exceptions).
+
+## Q7 — CI and dependency automation on the fork
+
+- [ ] Add GitHub Actions workflow for build + tests on push/PR to fork.
+- [ ] Add Dependabot config for npm and GitHub Actions (conservative limits).
+- [ ] Add release/build artifact workflow or local release script.
+
+Acceptance: fork has automated build/test signal and dependency alerts.
+
+## Q8 — Upgrade Electron off 13.6.9
+
+- [ ] Migrate renderer usage of `electron.remote` / `enableRemoteModule` to
+      IPC/preload (required because Electron 14+ removed built-in remote).
+- [ ] Upgrade Electron and packaging tool (`electron-builder` as needed).
+- [ ] Rebuild Linux app, verify window opens, file dialogs, keychain/native
+      modules, and vault open/save flow still work.
+- [ ] Revisit sandbox flags after upgrade (newer Electron handles Linux
+      sandbox/user namespaces better).
+
+Acceptance: app runs on a supported Electron release with patched Chromium.
+
+## Q9 — Harden renderer security
+
+- [ ] Move from `nodeIntegration: true`, `contextIsolation: false`,
+      `enableRemoteModule: true` (`desktop/main.js`) to preload +
+      `contextBridge` + validated IPC handlers.
+- [ ] Keep strict CSP and navigation blocking; deny all unexpected permissions.
+- [ ] Document trust model for vaults, attachments, and plugins.
+
+Acceptance: renderer has no direct Node/remote access; app features still work
+through narrow, validated IPC API.
