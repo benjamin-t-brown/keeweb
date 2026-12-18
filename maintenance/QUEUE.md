@@ -98,11 +98,16 @@ nested old lodash used by build tools) except Electron itself, handled in Q8.
 
 ## Q7 — CI and dependency automation on the fork
 
-- [ ] Add GitHub Actions workflow for build + tests on push/PR to fork.
-- [ ] Add Dependabot config for npm and GitHub Actions (conservative limits).
-- [ ] Add release/build artifact workflow or local release script.
+- [x] Add GitHub Actions workflow for build + tests on push/PR to fork.
+- [x] Add Dependabot config for npm and GitHub Actions (conservative limits).
+- [x] Add release/build artifact workflow or local release script.
 
 Acceptance: fork has automated build/test signal and dependency alerts.
+
+Done: `.github/workflows/fork-ci.yml` runs npm ci, tests, web build, Linux
+desktop build, and uploads `dist/` on pushes/PRs to `local-maintenance`/`master`.
+Dependabot config groups monthly npm minor/patch updates (limit 5) and checks
+GitHub Actions monthly.
 
 ## Q8 — Upgrade Electron off 13.6.9
 
